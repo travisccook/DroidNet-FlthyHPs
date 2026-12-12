@@ -218,21 +218,20 @@ without opening the dome.
 
 ### Booster side (DroidNetSignalBooster, separate plan)
 
-- The Booster's bundled WCB Wizard already runs relay OTA (`boardOtaRelay` in `web/wizard/app.js`). But it
-  only targets boards in its WCB list, and it takes the image from the WCB firmware store, so it can't push
-  this firmware.
-- New Booster feature, "Update a mesh node":
+- **Not part of the WCB Wizard, and not built on it.** The Wizard is a straight port of Greg's WCB
+  management and stays unmodified. It isn't extended to update other nodes. HoloLifter updates don't go
+  through it either.
+- A Booster feature of its own, "Update a mesh node", server-side in the Booster:
   - Input: a device ID, a relay WCB, and a .bin with its manifest (size and SHA-256, as in HoloLifter's
     `release/`).
-  - It drives `?OTA,*` on the relay's serial with the Wizard's ACK-paced window logic.
+  - It writes the `?OTA,BEGIN|DATA|END|ABORT` lines to the relay WCB's serial port itself, ACK-paced. Those
+    commands belong to the WCB firmware, not the Wizard.
   - It refuses a .bin whose chip family or size doesn't match.
 - This firmware's release step writes `firmware.bin` plus that manifest.
 
 ### Open
 
 - Transfer time for about 1 MB at 192 bytes a frame: minutes, to be measured on the bench.
-- Whether the Booster feature reuses the Wizard's JavaScript stream code in the browser or reimplements it
-  server-side in Python.
 
 ## Checks
 
