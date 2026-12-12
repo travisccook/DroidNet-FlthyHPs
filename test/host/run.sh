@@ -3,11 +3,13 @@
 # bolted onto Ryan Sondgeroth's FlthyHPs firmware. Copyright (c) 2026 Travis Cook.
 # SPDX-License-Identifier: MIT
 #
-# Host checks for the Flthy HPs contract fork (stages 1-3 need no hardware and no toolchain; stage 4 is the real cross-compile):
+# Host checks for the Flthy HPs fork (stages 1-5 need no hardware and no toolchain; stage 6 is the real cross-compile):
 #   1. contract_core.h parser unit tests
-#   2. ContractFlthy.h firmware-layer type-check against a mock of the board API
-#   3. static source guards (the LED-only invariant + the serial wire budget)
-#   4. REAL cross-compile for the ATmega2560 (optional; needs PlatformIO)
+#   2. mesh line queue unit tests (the ESP32 build's Wi-Fi-task -> loop hand-off)
+#   3. ContractFlthy.h firmware-layer type-check against a mock of the board API
+#   4. static source guards (the LED-only invariant + the serial wire budget)
+#   5. parser fuzz + differential (ASan/UBSan)
+#   6. REAL cross-compile for BOTH boards: ATmega2560 and ESP32-S3 (optional; needs PlatformIO)
 set -e
 cd "$(dirname "$0")"
 echo "[1/6] contract_core parser unit tests"
@@ -84,7 +86,7 @@ clang++ -std=c++17 -O1 -fsanitize=address,undefined -fno-sanitize-recover=all \
         fuzz_parsers.cpp -o /tmp/flthyhps_fuzz
 /tmp/flthyhps_fuzz
 
-echo "[6/6] REAL cross-compile (ATmega2560 (Arduino Mega ADK)) -- optional"
+echo "[6/6] REAL cross-compile (ATmega2560 (Arduino Mega ADK) + ESP32-S3 (QT Py)) -- optional"
 # THIS is the stage that makes "it compiles" a claim about the FIRMWARE rather than a claim
 # about our mock. Stages 1-3 are host checks: they prove the contract logic and they pin the
 # board API against a HAND-WRITTEN MOCK -- and a mock is only ever as honest as its author.
@@ -112,5 +114,11 @@ fi
 echo "using $PIO"
 ( cd ../.. && "$PIO" run -e FlthyHPs )
 echo "cross-compiles for the real MCU (ATmega2560 (Arduino Mega ADK)) OK"
-echo "    (a successful LINK is not a bench test: this firmware has never been flashed.)"
+# ESP32 build. MESH_USE_EXAMPLE_CONFIG lets it compile without your gitignored include/mesh_config.h
+# (a real one, if present, still wins). The image checks then prove the Pro Mini command paths
+# (I2C slave, serialEvent) are absent, which a clean link alone cannot.
+( cd ../.. && PLATFORMIO_BUILD_FLAGS=-DMESH_USE_EXAMPLE_CONFIG "$PIO" run -e FlthyHPs-qtpys3 )
+./esp32_build_checks.sh
+echo "cross-compiles for the real MCU (ESP32-S3, Adafruit QT Py) OK"
+echo "    (a successful LINK is not a bench test: this firmware has never been flashed, on either board.)"
 

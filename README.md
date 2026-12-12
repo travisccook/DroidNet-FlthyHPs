@@ -65,7 +65,10 @@ non-latching render primitive a no-op). Verified here:
 - `test/host/compile_contract.cpp` — a type-check of the firmware layer against a **mock** of the
   board's API (`test/host/mock_flthy.h`), plus the LED-only invariant (this layer must never move a
   holoprojector servo) and the serial wire budget.
-- `bash test/host/run.sh` now finishes by cross-compiling the firmware for real.
+- `test/host/test_line_queue.cpp` — 51 checks on the queue that carries mesh commands into the
+  parser on the ESP32 build (order, overflow, truncation, line breaks), under ASan/UBSan.
+- `bash test/host/run.sh` now finishes by cross-compiling the firmware for real, for both the
+  ATmega2560 and the ESP32-S3, and checks the ESP32 image has no I2C-slave or serial command intake.
 
 Flash is comfortable on this board, unlike its PSI sibling: **32,826 B of 253,952 B (12.9%)**, with
 SRAM at 2,332 B of 8,192 B (28.5%). Nowhere near either ceiling.
@@ -195,10 +198,12 @@ The host suite needs nothing but a C++ compiler:
 
 ```bash
 bash test/host/run.sh
-# [1/4] contract_core parser unit tests   -> 341/341 checks
-# [2/4] ContractFlthy.h firmware type-check
-# [3/4] static source guards (LED-only invariant + wire budget)
-# [4/4] REAL cross-compile (ATmega2560)   <- needs PlatformIO; skips cleanly without it
+# [1/6] contract_core parser unit tests   -> 341/341 checks
+# [2/6] mesh line queue unit tests        -> 51/51 checks (ESP32 build's command hand-off)
+# [3/6] ContractFlthy.h firmware type-check
+# [4/6] static source guards (LED-only invariant + wire budget)
+# [5/6] parser fuzz + differential (ASan/UBSan)
+# [6/6] REAL cross-compile, ATmega2560 AND ESP32-S3  <- needs PlatformIO; skips cleanly without it
 ```
 
 To build the firmware:
@@ -209,7 +214,30 @@ pio run -t upload       # flash it (add --upload-port /dev/cu.usbmodemXXXX)
 bash test/host/run.sh   # host checks + the same cross-compile
 ```
 
-`platformio.ini` is in the tree and builds out of the box. (It did not used to be: the PlatformIO
+### ESP32 build: Adafruit QT Py ESP32-S3 on the WCB mesh
+
+A second build, `FlthyHPs-qtpys3`, runs the same firmware on an Adafruit QT Py ESP32-S3. On that
+board, commands come **only** over the WCB ESP-NOW mesh (through Greg Hulette's
+[WCB_Client](https://github.com/greghulette/WCBClient) library), so no serial line has to run to the
+holoprojectors. The jewels and the PCA9685 servo board connect as before. Design:
+`docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`; wiring:
+`docs/hardware/qtpy-esp32s3-pinout.html`.
+
+```bash
+cp include/mesh_config.example.h include/mesh_config.h   # then fill it in (gitignored: it holds the mesh password)
+pio run -e FlthyHPs-qtpys3                  # build
+pio run -e FlthyHPs-qtpys3 -t upload        # flash over USB-C
+pio device monitor -e FlthyHPs-qtpys3       # debug log: every mesh command prints as "[mesh] W<n>: <line>"
+```
+
+Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
+password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
+WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
+error saying exactly that. The ESP32 image currently uses 97,688 B of RAM (29.8%) and 1,035,215 B of
+flash (49.4%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+
+`platformio.ini` is in the tree and builds out of the box. Plain `pio run` builds the AVR image
+only; the ESP32 env is built by name, as above. (It did not used to be: the PlatformIO
 layout — `src/` + `include/` — came from the droid-side working collection this was seeded from, not
 from Ryan, whose upstream FlthyHPs is a flat Arduino sketch. That collection kept one project file at
 its root, and it stayed behind when this board was vendored out. It has now been written and used.)
