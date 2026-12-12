@@ -46,8 +46,8 @@ of writing). It lets any ESP32 join a WCB network as a full peer.
   to the front and rear PSIs so that both run the same firmware file. Nothing here needs the PSRAM.
 - Size, header pins and GPIO numbers are the same on both versions, so wiring doesn't change. Only the
   PlatformIO `board` setting does. Don't flash a build for one version onto the other.
-- 4 MB is enough: the board's default partition table has two 1,408 KB app slots, and a bare WCB_Client test
-  build for the S3 was about 900 KB.
+- 4 MB is enough. The build uses the `min_spiffs` partition table: two 1,920 KB OTA app slots and no factory
+  partition (see "OTA updates"). The image is about 1,040 KB, 53% of a slot.
 - Adafruit showed 8 of #5700 in stock on 2026-12-12; confirm on adafruit.com before ordering.
 - Same size alternative: **Seeed XIAO ESP32-S3**. Larger alternative: a Feather-format ESP32-S3.
 - Keep all pin choices in one header file so changing boards means editing only that file.
@@ -175,6 +175,64 @@ The ESP32 env:
 - `PROGMEM`/`pgm_read_word` do nothing on ESP32, so they need no change.
 - The contract layer was already written to work with both 16-bit and 32-bit `int`, and is tested on the
   host at 32-bit.
+
+## OTA updates through the SignalBooster (designed, not built)
+
+Requirement (2026-12-12): after the first USB flash, the board can be updated from the DroidNet SignalBooster
+without opening the dome.
+
+### Transport: the WCB's own ESP-NOW relay OTA
+
+- The board implements the **target side** of the WCB relay OTA protocol, byte-for-byte the same as the WCB:
+  - packet types OTA_BEGIN 20, DATA 21, ACK 22, END 23, ABORT 24;
+  - a 55-byte control struct and a 243-byte data struct carrying 192 firmware bytes each.
+- A relay WCB sends the frames when it gets `?OTA,BEGIN|DATA|END|ABORT` lines on its USB serial. The Booster
+  already owns that serial line, so no WCB change is needed.
+- Port it from Greg's NaviCore `navicore_ota.h` (MIT; keep the attribution). NaviCore runs exactly this
+  protocol on top of WCB_Client's `onRawPacket` / `sendRawPacket`.
+- Rejected alternative: the HoloLifter/HoloFan Wi-Fi maintenance mode (`docs/MAINTENANCE_API.md` in
+  DroidNet-HoloLifter). It needs Wi-Fi credentials on the board, takes the board off the mesh, and needs an
+  access point reachable through the aluminum dome. The relay keeps everything on the mesh.
+
+### Rules for the firmware side
+
+- **Never touch flash in the radio callback.** `esp_ota_begin` erases the whole slot and blocks for seconds.
+  The raw-packet hook only enqueues; `loop()` drains and runs the handlers. This is the same hand-off
+  pattern the command queue uses.
+- **Guards at BEGIN:**
+  - the chip family is 1 (ESP32-S3);
+  - the image fits the inactive slot;
+  - the password and the target ID match.
+  Anything else is answered with a non-zero status and nothing is written.
+- **Brick safety:** write only the inactive slot. `esp_ota_end` checks the image (magic and SHA-256) before
+  the boot slot is switched. Any failure, abort or 30 s stall calls `esp_ota_abort`, and the board stays on
+  its current firmware.
+- **During a transfer:** turn the servos off (OE) and hold the lights. Run no sequences until the transfer
+  ends or aborts.
+- **Rollback:** follow HoloLifter 1.0.2. A new image has to hear the mesh within 30 s of booting, or it marks
+  itself invalid and rolls back. First check how HoloLifter's build gets a bootloader with app rollback
+  enabled; the stock Arduino bootloader doesn't have it.
+- **Partition table:** `min_spiffs`, fixed before the first USB flash, because OTA can't change it. The
+  board's default `tinyuf2` table has a UF2 factory partition. The Booster's flasher blanks otadata on every
+  flash, and with that table a blank otadata boots the factory partition, not this firmware.
+
+### Booster side (DroidNetSignalBooster, separate plan)
+
+- The Booster's bundled WCB Wizard already runs relay OTA (`boardOtaRelay` in `web/wizard/app.js`). But it
+  only targets boards in its WCB list, and it takes the image from the WCB firmware store, so it can't push
+  this firmware.
+- New Booster feature, "Update a mesh node":
+  - Input: a device ID, a relay WCB, and a .bin with its manifest (size and SHA-256, as in HoloLifter's
+    `release/`).
+  - It drives `?OTA,*` on the relay's serial with the Wizard's ACK-paced window logic.
+  - It refuses a .bin whose chip family or size doesn't match.
+- This firmware's release step writes `firmware.bin` plus that manifest.
+
+### Open
+
+- Transfer time for about 1 MB at 192 bytes a frame: minutes, to be measured on the bench.
+- Whether the Booster feature reuses the Wizard's JavaScript stream code in the browser or reimplements it
+  server-side in Python.
 
 ## Checks
 

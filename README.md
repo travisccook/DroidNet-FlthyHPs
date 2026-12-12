@@ -234,7 +234,7 @@ Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC oc
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
 error saying exactly that. The ESP32 image currently uses 97,776 B of RAM (29.8%) and 1,038,665 B of
-its 1,408 KB app slot (72.0%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+its 1,920 KB app slot (52.8%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 `platformio.ini` is in the tree and builds out of the box. Plain `pio run` builds the AVR image
 only; the ESP32 env is built by name, as above. (It did not used to be: the PlatformIO
