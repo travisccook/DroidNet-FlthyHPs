@@ -32,6 +32,7 @@ clang++ -std=c++17 -Wall -Wextra -O0 -fsanitize=address,undefined -fno-sanitize-
 clang++ -std=c++17 -Wall -Wextra -O0 -fsanitize=address,undefined -fno-sanitize-recover=all \
         test_ota_validity.cpp -o /tmp/flthy_ota_validity_test
 /tmp/flthy_ota_validity_test
+python3 -m unittest discover -s ../../tools -p 'test_release_esp32.py'
 
 echo "[4/7] ContractFlthy.h firmware type-check"
 clang++ -std=c++17 -Wall -Wextra compile_contract.cpp -o /tmp/flthy_fw_syntax

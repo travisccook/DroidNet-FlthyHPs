@@ -234,7 +234,23 @@ Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC oc
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
 error saying exactly that. The ESP32 image currently uses 97,776 B of RAM (29.8%) and 1,038,665 B of
-its 1,920 KB app slot (52.8%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+its 1,920 KB app slot (53.1%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+
+**Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB
+mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, driven from the
+SignalBooster's "Update a mesh node" feature (Booster-side work, not built yet; it is not part of the WCB
+Wizard). To make an update:
+
+```bash
+pio run -e FlthyHPs-qtpys3
+python3 tools/release_esp32.py     # writes release/esp32/flthyhps-qtpys3.bin + manifest.json
+```
+
+The `.bin` has this droid's mesh password compiled in, so `release/esp32/` is gitignored: never commit
+or share it. During a transfer the servos are off and no commands run. **Keep a WCB switched on and in
+range:** a new image that doesn't hear the mesh within 30 s of booting rolls back to the previous one on
+its own. The `FlthyHPs-qtpys3-rollbacktest` env builds an image that never joins the mesh, to prove that
+rollback once on the bench. Send it only over the mesh, never by cable.
 
 `platformio.ini` is in the tree and builds out of the box. Plain `pio run` builds the AVR image
 only; the ESP32 env is built by name, as above. (It did not used to be: the PlatformIO

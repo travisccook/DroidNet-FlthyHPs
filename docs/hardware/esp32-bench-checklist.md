@@ -34,4 +34,20 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
 - [ ] **10. Delay feel.** Fire a command from the WCB console and watch the jewel.
   Pass: it feels immediate. Note anything that seems slow.
 
+### Updates over the mesh (needs the SignalBooster's "Update a mesh node" feature)
+
+- [ ] **11. OTA update.** Bump `MESH_FW_VERSION` in `src/mesh/mesh_intake.h`, build, run
+  `python3 tools/release_esp32.py`, and push `release/esp32/` from the Booster.
+  Pass: the log shows `[ota] BEGIN … ok`, progress every 64 KB, `[ota] END: verified, rebooting`, then
+  `[ota] new image: must hear the mesh…` and `[ota] new image marked valid`. `?WDP,LIST` shows the new
+  version.
+- [ ] **12. Servos during OTA.** Watch the holos during step 11.
+  Pass: the servos go limp at BEGIN and stay off until the reboot. No sequence runs mid-transfer.
+- [ ] **13. Rollback.** Build `pio run -e FlthyHPs-qtpys3-rollbacktest`, package it the same way, and push
+  it over the mesh (never by cable).
+  Pass: it boots with `[test] ROLLBACK TEST IMAGE`, and about 30 s later shows `rolling back`. The board
+  then reboots into the previous version: `[ota] running <other slot>`, back on `?WDP,LIST`.
+- [ ] **14. BEGIN time.** Note the time from the Booster sending BEGIN to the BEGIN ACK; this is the slot
+  erase, and it blocks the board. The Booster's BEGIN timeout must be longer than this.
+
 Record results (and the date) at the bottom of this file when done.
