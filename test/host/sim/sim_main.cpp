@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
   if (std::string(argv[1]) == "--list") { for (auto& kv : registry()) printf("%s\n", kv.first.c_str()); return 0; }
   auto it = registry().find(argv[1]);
   if (it == registry().end()) { printf("no such scenario: %s\n", argv[1]); return 2; }
-  srand(7);
+  simSrand(7);
   setup();
   it->second();
   if (ledOnlyChecked && ledOnlyViolations) { printf("  FAIL LED-only invariant: %ld violating pass(es)\n", ledOnlyViolations); failures++; }

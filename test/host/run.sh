@@ -20,7 +20,11 @@
 #   4.  contract parser fuzz + differential (ASan/UBSan)
 #   5.  native_ext.h (H<unit>B<level> brightness) parser unit tests
 #   6.  native_ext.h fuzz + differential (ASan/UBSan; fork-local, not the shared fuzz_parsers.cpp)
-#   7.  REAL cross-compile for the ATmega2560 (optional; needs PlatformIO)
+#   6q. mesh line queue unit tests (the ESP32 build's Wi-Fi-task -> loop hand-off; ASan/UBSan)
+#   6o. OTA session core unit tests (the ESP32 build's WCB relay OTA target; ASan/UBSan)
+#   6v. OTA validity gate unit tests (a new image keeps itself only if it hears the mesh)
+#   6r. tools/release_esp32.py unit tests (the OTA image + manifest)
+#   7.  REAL cross-compile for the ATmega2560 AND the ESP32-S3 (optional; needs PlatformIO)
 #
 # How it runs (the same shape as the RSeries fork's runner):
 #   * Any C++17 compiler: clang++ if present, else g++ (override with CXX=...).
@@ -298,9 +302,20 @@ stage 5  "native_ext parser unit tests (H<unit>B<level> brightness)" "$CXX" -std
 # (test/host/fuzz_parsers.cpp is shared byte-identically across three forks; it is not touched.)
 # -Wno-comment: g++ warns about a backslash at the end of a // comment in that file's header.
 stage 6  "native_ext fuzz + differential (deterministic)" "$SANCXX" -std=c++17 -Wall -Wextra -Wno-comment -O1 $SAN fuzz_native_ext.cpp
+# ESP32 build (Adafruit QT Py ESP32-S3 on the WCB mesh). Pure C++, no Arduino: src/mesh/line_queue.h
+# carries every mesh command from WCB_Client's Wi-Fi-task callback to loop(); src/ota/ is the target
+# side of the WCB relay OTA protocol (ported from NaviCore) and the 30 s keep-or-roll-back gate.
+stage 6q "mesh line queue unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_line_queue.cpp
+stage 6o "OTA session core unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_core.cpp
+stage 6v "OTA validity gate unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_validity.cpp
+if want 6r; then
+  STAGE="6r"; echo "[6r] tools/release_esp32.py unit tests"
+  PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ../../tools -p 'test_release_esp32.py'
+  RAN="$RAN 6r"
+fi
 
 if want 7; then
-STAGE="7"; echo "[7] REAL cross-compile (ATmega2560 (Arduino Mega ADK)) -- optional"
+STAGE="7"; echo "[7] REAL cross-compile (ATmega2560 (Arduino Mega ADK) + ESP32-S3 (QT Py)) -- optional"
 # THIS is the stage that makes "it compiles" a claim about the FIRMWARE rather than a claim
 # about our mock. Stages 1-3 are host checks: they prove the contract logic and they pin the
 # board API against a HAND-WRITTEN MOCK -- and a mock is only ever as honest as its author.
@@ -324,7 +339,13 @@ if [ -n "$PIO" ] && [ -x "$PIO" ]; then
   ( cd ../.. && "$PIO" run -e FlthyHPs_probe ) > "$OUT/probe.log" 2>&1 || { cat "$OUT/probe.log"; echo "FAIL: the bench build (FlthyHPs_probe, -DDN_LOOP_PROBE) does not build"; exit 1; }
   echo "the loop-pass probe build (FlthyHPs_probe) links too"
   echo "cross-compiles for the real MCU (ATmega2560 (Arduino Mega ADK)) OK"
-  echo "    (a successful LINK is not a bench test: this firmware has never been flashed.)"
+  # The ESP32 image, with the placeholder mesh config (the real one is gitignored), then the symbol
+  # checks on its object file: no I2C-slave or serial command intake, and the OTA rollback gate present.
+  ( cd ../.. && PLATFORMIO_BUILD_FLAGS=-DMESH_USE_EXAMPLE_CONFIG "$PIO" run -e FlthyHPs-qtpys3 )
+  ./esp32_build_checks.sh
+  ( cd ../.. && PLATFORMIO_BUILD_FLAGS=-DMESH_USE_EXAMPLE_CONFIG "$PIO" run -e FlthyHPs-qtpys3-rollbacktest ) > "$OUT/rb.log" 2>&1 || { cat "$OUT/rb.log"; echo "FAIL: the bench rollback image (FlthyHPs-qtpys3-rollbacktest) does not build"; exit 1; }
+  echo "cross-compiles for the real MCU (ESP32-S3, Adafruit QT Py) OK, and its rollback-test image links"
+  echo "    (a successful LINK is not a bench test: this firmware has never been flashed, on either board.)"
   RAN="$RAN 7"
 elif [ "${REQUIRE_PIO:-0}" = 1 ]; then
   echo "FAIL: REQUIRE_PIO=1 and PlatformIO was not found (pip install platformio, or PIO=/path/to/pio)"

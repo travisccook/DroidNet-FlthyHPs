@@ -12,5 +12,10 @@
 // only on a jewel the contract has, or let go of in the last 340 ms. Include after <Adafruit_NeoPixel.h>.
 #pragma once
 struct DnStrip : public Adafruit_NeoPixel {
+#if defined(ARDUINO_ARCH_ESP32)
+  // The ESP32 build constructs each jewel with (n, pin, type): NeoPixel 1.16 sets up its ESP32 show
+  // mutex only in that constructor. ESP32-only so the AVR image stays byte-identical.
+  DnStrip(uint16_t n, int16_t pin, neoPixelType type) : Adafruit_NeoPixel(n, pin, type) {}
+#endif
   void show();
 };

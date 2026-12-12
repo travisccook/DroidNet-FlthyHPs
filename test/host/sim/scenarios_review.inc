@@ -91,11 +91,11 @@ SCENARIO(r1_random_pass_splices_touch_no_servo_state) {
     fflush(stdout); pid_t pid = fork();
     if (pid == 0) {
       failures = 0; ledOnlyViolations = 0; holdViolations = 0;
-      srand(100 + k); run(8); line(k % 2 ? "A105|2\r" : "F1013\r", 8.0);
+      simSrand(100 + k); run(8); line(k % 2 ? "A105|2\r" : "F1013\r", 8.0);
       for (int i = 0; i < HPCOUNT; i++) enableTwitchHP[i] = false;
       ServoSnap s; s.take(); std::string b;
       const char* L[] = {"!**X\r", "!H*X\r", "!**A:i=solid,c=ff0000\r", "!**M:v=show\r", "!HFX\r", "!**C:bpm=120\r"};
-      for (int i = 0; i < 120; i++) b += (k % 3 == 2) ? L[rand() % 6] : L[k % 3];
+      for (int i = 0; i < 120; i++) b += (k % 3 == 2) ? L[simRand() % 6] : L[k % 3];
       say(b.c_str()); drain(6000, 30000, 1.0);
       _exit(((s.touched() || ledOnlyViolations) ? 1 : 0) | (rxOverruns ? 2 : 0));
     }
@@ -637,7 +637,7 @@ SCENARIO(s9_no_path_relights_a_jewel_more_than_three_times_a_second) {
 }
 
 // ---- random and hostile line streams -------------------------------------------------------------
-static int R(int n) { return rand() % n; }
+static int R(int n) { return simRand() % n; }
 static std::string N(int v) { return std::to_string(v); }
 static const char* G_FX[] = {"off", "solid", "flash", "pulse", "rainbow", "scan", "sparkle", "meter", "comet", "chase", "wipe", "gradient",
                              "colorcycle", "twinkle", "native:1", "native:6", "native:7", "native:3", "bogus",
@@ -861,7 +861,7 @@ SCENARIO(s9_property_hostile_streams) {
     if (!only.empty() && !only.count(seed)) continue;
     fflush(stdout); pid_t pid = fork();
     if (pid == 0) {
-      failures = 0; ledOnlyViolations = 0; holdViolations = 0; srand(S9_SEED0 + seed);
+      failures = 0; ledOnlyViolations = 0; holdViolations = 0; simSrand(S9_SEED0 + seed);
       Stream st; if ((S9_SEED0 + seed) % 2 == 0) st.setStrict();      // every second stream: every onset counts
       st.until(us + 6000000);
       // 0: M:v=idle   1: the host dies (watchdog)   2: the operator's button (L6). To run ONE stream of a soak
@@ -997,7 +997,7 @@ static double heldPct(const char* setup, uint64_t lo, uint64_t hi, double secs =
   int fd[2]; if (pipe(fd)) return -1;
   fflush(stdout); pid_t pid = fork();
   if (pid == 0) {
-    close(fd[0]); srand(77); for (int i = 0; i < HPCOUNT; i++) enableTwitchLED[i] = 0;
+    close(fd[0]); simSrand(77); for (int i = 0; i < HPCOUNT; i++) enableTwitchLED[i] = 0;
     run(6); line("!**M:v=show\r"); say(setup); runRand(2.0, lo, hi);
     long held = 0, n = 0; uint64_t end = us + (uint64_t)(secs * 1e6);
     while (us < end) { pass(rnd(lo, hi)); held += gLatch[0].pending; n++; }
@@ -1170,9 +1170,9 @@ SCENARIO(s4_a_contract_look_keeps_its_170_ms_from_the_stock_lights_own_colour_ch
   int bad = 0;
   for (int n = 0; n < 40; n++) bad += trial([n] {
     run(9); for (int i = 0; i < HPCOUNT; i++) enableTwitchLED[i] = 0;
-    run(1); srand(4100 + n); Photo p(0);             // ATTRIBUTED: the projector's own frames are the stock look's
+    run(1); simSrand(4100 + n); Photo p(0);             // ATTRIBUTED: the projector's own frames are the stock look's
     say("F0022|12\r"); watchFor(p, 0.6);
-    for (int i = 0; i < 160; i++) { say((i % 2) ? "!HFP:c=0000ff,d=170\r" : "!HFP:c=ff0000,d=170\r"); watchFor(p, (20 + rand() % 61) / 1000.0); }
+    for (int i = 0; i < 160; i++) { say((i % 2) ? "!HFP:c=0000ff,d=170\r" : "!HFP:c=ff0000,d=170\r"); watchFor(p, (20 + simRand() % 61) / 1000.0); }
     watchFor(p, 1.0);
     CHECK_EQ(LED_command[0].LEDFunction, 2);         // the stock look is still the unit's
     if (tooClose(p, "pulses over the stock colour projector, timing", n)) failures++;

@@ -42,7 +42,7 @@ static void r2rBuiltStorm(const char* look, const char* pl, int seed, int r[3], 
   r[0] = r[1] = r[2] = -1;
   int fd[2]; if (pipe(fd)) return; fflush(stdout); pid_t pid = fork();
   if (pid == 0) {
-    close(fd[0]); srand(3000 + seed); int o[3] = {-1, -1, -1};
+    close(fd[0]); simSrand(3000 + seed); int o[3] = {-1, -1, -1};
     run(9); calmStock(); say("!HFM:v=show\r"); run(1); say(look); run(2.0 + (seed % 7) * 0.05);
     uint32_t lv = levelWindowMs(0); Photo p(0); p.strict = true; uint8_t was[21]; memcpy(was, neoStrips[0].shown, 21);
     for (int i = 0; i < 60000 && o[0] < 0; i++) {
@@ -104,8 +104,8 @@ SCENARIO(review_r2_f2_an_a_that_ends_an_overlay_skips_the_projectors_340_ms_hold
     for (int seed = 0; seed < 40; seed++) {
       int fd[2]; if (pipe(fd)) { failures++; return; } fflush(stdout); pid_t pid = fork();
       if (pid == 0) {
-        close(fd[0]); srand(4000 + seed);
-        run(9); calmStock(); say("!HFM:v=show\r"); run(1); say("!HFA:i=projector,c=ffffff\r"); run(1.5 + (rand() % 1000) / 1000.0);
+        close(fd[0]); simSrand(4000 + seed);
+        run(9); calmStock(); say("!HFM:v=show\r"); run(1); say("!HFA:i=projector,c=ffffff\r"); run(1.5 + (simRand() % 1000) / 1000.0);
         Photo p(0); p.strict = true;
         for (int t = 0; t < 6000; t++) { if (t % 340 == 0) say("!HFP:c=ffffff,b=40,d=170\r"); if (withA && t % 340 == 10) say("!HFA:i=projector,c=ffffff\r"); pass(1000); p.sample(); }
         int r[2] = {p.worstFine(), p.maxPerSecond()}; (void)!write(fd[1], r, sizeof r); _exit(0);
@@ -149,8 +149,8 @@ SCENARIO(review_r2_f3_a_change_of_colour_lights_pixels_outside_the_brightening_w
   for (int seed = 0; seed < 40; seed++) {
     int fd[2]; if (pipe(fd)) { failures++; return; } fflush(stdout); pid_t pid = fork();
     if (pid == 0) {
-      close(fd[0]); srand(4000 + seed);
-      run(9); calmStock(); say("!HFM:v=show\r"); run(1); say("!HFA:i=projector,c=200000\r"); run(1.5 + (rand() % 1000) / 1000.0);
+      close(fd[0]); simSrand(4000 + seed);
+      run(9); calmStock(); say("!HFM:v=show\r"); run(1); say("!HFA:i=projector,c=200000\r"); run(1.5 + (simRand() % 1000) / 1000.0);
       Photo p(0); p.strict = true;
       for (int t = 0; t < 6000; t++) { if (t % 170 == 0) say((t / 170) % 2 ? "!HFA:i=projector,c=ff0000\r" : "!HFA:i=projector,c=200000\r"); pass(1000); p.sample(); }
       int r[2] = {p.worstFine(), p.maxPerSecond()}; (void)!write(fd[1], r, sizeof r); _exit(0);

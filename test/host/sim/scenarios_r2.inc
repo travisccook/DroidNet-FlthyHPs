@@ -238,7 +238,7 @@ SCENARIO(rel2_projector_and_vu_the_led_only_invariant_holds) {
   const char* L[] = {"!HFA:i=projector,c=ff0000,b=200\r", "!HRA:i=vu,c=00ff00,am=2,m=200\r", "!HTA:i=projector\r", "!**C:bpm=120,ph=0,bpb=4\r",
                      "!HFA:b=40\r", "!HFA:b=255\r", "!HRL:v=200\r", "!H*B:b=0\r", "!H*B:b=255\r", "!HTP:c=ffffff,d=200\r", "!HFA:i=projector,c=0000ff\r",
                      "!HRA:i=vu,c=ffffff,am=1,m=255\r", "!**C:bpm=300\r", "!HTA:i=vu,c=ffffff,am=2,m=255\r", "!HFA:i=projector,c=116530,s=7\r"};
-  for (uint64_t end = us + 90000000ULL; us < end; ) { say(L[rand() % (sizeof L / sizeof *L)]); runRand(0.05 + (rand() % 350) / 1000.0, 1000, 4000); n++; }
+  for (uint64_t end = us + 90000000ULL; us < end; ) { say(L[simRand() % (sizeof L / sizeof *L)]); runRand(0.05 + (simRand() % 350) / 1000.0, 1000, 4000); n++; }
   for (int hp = 0; hp < 3; hp++) { CHECK(armed(hp));  CHECK_EQ(hpMoves(hp), m0[hp]); }
   printf("  %ld lines over 90 s; servo moves: %ld %ld %ld\n", n, hpMoves(0) - m0[0], hpMoves(1) - m0[1], hpMoves(2) - m0[2]);
 }
@@ -306,7 +306,7 @@ SCENARIO(rel2_projector_a_dim_overlay_storm_right_after_a_crumbling_step) {
   int worstF = 0, worstB = 0, worstW = 0, built = 0, fours = 0;
   for (int seed = 0; seed < 300; seed++) {
     int fd[2]; if (pipe(fd)) { failures++; return; } fflush(stdout); pid_t pid = fork();
-    if (pid == 0) { close(fd[0]); srand(1000 + seed);
+    if (pid == 0) { close(fd[0]); simSrand(1000 + seed);
       run(9); calmStock(); say("!HFM:v=show\r"); run(1); say(look.c_str()); run(2.0 + (seed % 7) * 0.05);
       uint32_t lv = levelWindowMs(0); int k = -1; uint32_t tb = 0; int r[3] = {-1, -1, -1}; Photo p(0); p.strict = true;
       for (int i = 0; i < 60000 && r[0] < 0; i++) { pass(1000); p.sample();

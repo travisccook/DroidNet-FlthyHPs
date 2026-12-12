@@ -29,9 +29,41 @@ extern uint64_t (*g_simNowUs)();
 inline unsigned long millis() { return g_ms; }
 inline unsigned long micros() { return (unsigned long)g_ms * 1000UL; }
 inline int analogRead(uint8_t) { return 123; }
-inline void randomSeed(unsigned long s) { srand((unsigned)s); }
+// The simulation's one random source: glibc's simRand()/simSrand() (the TYPE_3 additive feedback generator),
+// written out so every platform draws the same sequence. With the C library's simRand(), macOS and Linux
+// ran different loop-pass lengths and line timings: a scenario that passed on CI (Linux) could fail on
+// a Mac. glibc's own algorithm, so the sequences CI has always drawn are unchanged.
+struct SimRand {
+  int32_t ring[31]; int b = 0;
+  void seed(uint32_t s) {
+    if (s == 0) s = 1;                                   // glibc: a zero seed means 1
+    int32_t v[344];
+    v[0] = (int32_t)s;
+    for (int i = 1; i < 31; i++) {
+      // v[i] = (16807 * v[i-1]) % 2147483647, by Schrage's method as glibc does it
+      int32_t hi = v[i - 1] / 127773, lo = v[i - 1] % 127773;
+      int32_t w = 16807 * lo - 2836 * hi;
+      if (w < 0) w += 2147483647;
+      v[i] = w;
+    }
+    for (int i = 31; i < 34; i++) v[i] = v[i - 31];
+    for (int i = 34; i < 344; i++) v[i] = (int32_t)((uint32_t)v[i - 31] + (uint32_t)v[i - 3]);
+    for (int i = 0; i < 31; i++) ring[i] = v[313 + i];   // r[313..343]: the first output is r[344]
+    b = 0;
+  }
+  int next() {
+    // o = r[k-31] + r[k-3]; ring holds the last 31 values, oldest at b
+    int32_t o = (int32_t)((uint32_t)ring[b] + (uint32_t)ring[(b + 28) % 31]);
+    ring[b] = o; b = (b + 1) % 31;
+    return (int)((uint32_t)o >> 1);
+  }
+};
+inline SimRand& simRandState() { static SimRand s; static bool init = false; if (!init) { s.seed(1); init = true; } return s; }
+inline int  simRand() { return simRandState().next(); }
+inline void simSrand(unsigned s) { simRandState().seed(s); }
+inline void randomSeed(unsigned long s) { simSrand((unsigned)s); }
 extern long g_dice10[10];   // every random(0, 10) the firmware draws, by value (the projector's slot dice, v1.4 N7)
-inline long random(long a, long b) { if (b <= a) return a; const long r = a + rand() % (b - a); if (a == 0 && b == 10) g_dice10[r]++; return r; }
+inline long random(long a, long b) { if (b <= a) return a; const long r = a + simRand() % (b - a); if (a == 0 && b == 10) g_dice10[r]++; return r; }
 inline long random(long b) { return random(0, b); }
 inline long map(long x, long a, long b, long c, long d) { return (x - a) * (d - c) / (b - a) + c; }
 inline void pinMode(int, int) {}

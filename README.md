@@ -87,7 +87,13 @@ non-latching render primitive a no-op). Verified here:
   the WCB's field limits, the 25-30 s schedule and its per-board jitter, pieces no bigger than the TX
   room), shared with the other two forks; and `test/host/test_wdp_fork.cpp` — this board's announce
   identity and its `Serial` adapter, with a 13-character `-dirty` fw and with none.
-- `bash test/host/run.sh` now finishes by cross-compiling the firmware for real.
+- `test/host/test_line_queue.cpp` — 55 checks on the queue that carries mesh commands into the
+  parser on the ESP32 build (order, overflow, truncation, line breaks, clearing after an OTA), under
+  ASan/UBSan; `test/host/test_ota_core.cpp` and `test_ota_validity.cpp` — 41 and 13 checks of the ESP32
+  build's mesh OTA target (the WCB relay protocol, ported from NaviCore) and its 30 s rollback rule.
+- `bash test/host/run.sh` now finishes by cross-compiling the firmware for real, for both the
+  ATmega2560 and the ESP32-S3, and checks the ESP32 image has no I2C-slave or serial command intake
+  and keeps its OTA rollback gate.
 
 Flash is comfortable on this board, unlike its PSI sibling: **44,900 B of 253,952 B (17.7%)**, with
 SRAM at 4,676 B of 8,192 B (57.1%); 2,112 B of that is the three 32-section score tables.
@@ -421,7 +427,12 @@ bash test/host/run.sh
 # [4]  contract parser fuzz + differential         -> 1,617,274 checks (ASan/UBSan)
 # [5]  native_ext brightness parser unit tests     -> 77/77 checks
 # [6]  native_ext fuzz + differential              -> 2,965,122 checks (ASan/UBSan)
-# [7]  REAL cross-compile (ATmega2560), firmware and the bench probe build
+# [6q] mesh line queue unit tests (ESP32 build)   -> 55/55 checks (ASan/UBSan)
+# [6o] OTA session core unit tests (ESP32 build)  -> 41/41 checks (ASan/UBSan)
+# [6v] OTA validity gate unit tests (ESP32 build) -> 13/13 checks (ASan/UBSan)
+# [6r] tools/release_esp32.py unit tests
+# [7]  REAL cross-compile: ATmega2560 (firmware and the bench probe build) AND ESP32-S3 (firmware,
+#      its image checks, and the rollback-test image)
 #                                                  <- needs PlatformIO; skipped (and reported) without it
 # ONLY="1 4" runs just those stages. The fuzz stages need a compiler that can link ASan/UBSan.
 ```
@@ -438,7 +449,46 @@ pio run -e FlthyHPs_probe   # bench build: adds "#lp n=<passes> max_us=<longest 
 bash test/host/run.sh   # host checks + the same cross-compile
 ```
 
-`platformio.ini` is in the tree and builds out of the box. (It did not used to be: the PlatformIO
+### ESP32 build: Adafruit QT Py ESP32-S3 on the WCB mesh
+
+A second build, `FlthyHPs-qtpys3`, runs the same firmware on an Adafruit QT Py ESP32-S3, the #5700 version (4 MB flash, 2 MB PSRAM; a #5426 needs a different build). On that
+board, commands come **only** over the WCB ESP-NOW mesh (through Greg Hulette's
+[WCB_Client](https://github.com/greghulette/WCBClient) library), so no serial line has to run to the
+holoprojectors. The jewels and the PCA9685 servo board connect as before. Design:
+`docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`; wiring:
+`docs/hardware/qtpy-esp32s3-pinout.html`.
+
+```bash
+cp include/mesh_config.example.h include/mesh_config.h   # then fill it in (gitignored: it holds the mesh password)
+pio run -e FlthyHPs-qtpys3                  # build
+pio run -e FlthyHPs-qtpys3 -t upload        # flash over USB-C
+pio device monitor -e FlthyHPs-qtpys3       # debug log: every mesh command prints as "[mesh] W<n>: <line>"
+```
+
+Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
+password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
+WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
+error saying exactly that. The ESP32 image currently uses 97,776 B of RAM (29.8%) and 1,038,665 B of
+its 1,920 KB app slot (53.1%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+
+**Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB
+mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, driven from the
+SignalBooster's "Update a mesh node" feature (Booster-side work, not built yet; it is not part of the WCB
+Wizard). To make an update:
+
+```bash
+pio run -e FlthyHPs-qtpys3
+python3 tools/release_esp32.py     # writes release/esp32/flthyhps-qtpys3.bin + manifest.json
+```
+
+The `.bin` has this droid's mesh password compiled in, so `release/esp32/` is gitignored: never commit
+or share it. During a transfer the servos are off and no commands run. **Keep a WCB switched on and in
+range:** a new image that doesn't hear the mesh within 30 s of booting rolls back to the previous one on
+its own. The `FlthyHPs-qtpys3-rollbacktest` env builds an image that never joins the mesh, to prove that
+rollback once on the bench. Send it only over the mesh, never by cable.
+
+`platformio.ini` is in the tree and builds out of the box. Plain `pio run` builds the AVR image
+only; the ESP32 env is built by name, as above. (It did not used to be: the PlatformIO
 layout — `src/` + `include/` — came from the droid-side working collection this was seeded from, not
 from Ryan, whose upstream FlthyHPs is a flat Arduino sketch. That collection kept one project file at
 its root, and it stayed behind when this board was vendored out. It has now been written and used.)

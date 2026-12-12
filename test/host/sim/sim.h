@@ -137,7 +137,7 @@ inline void line(const char* s, double thenRun = 0.2) { say(s); run(thenRun); } 
 inline bool wireIdle() { return wi >= wire.size() && Serial.rx.empty() && !stringComplete; }
 // Loop passes of RANDOM length, lo..hi microseconds: a fixed pass time phase-locks with the wire and
 // hides what a real board's varying pass produces (an RX ring that overflows mid-line, for one).
-inline uint64_t rnd(uint64_t lo, uint64_t hi) { return hi <= lo ? lo : lo + (uint64_t)rand() % (hi - lo + 1); }
+inline uint64_t rnd(uint64_t lo, uint64_t hi) { return hi <= lo ? lo : lo + (uint64_t)simRand() % (hi - lo + 1); }
 inline void runRand(double seconds, uint64_t lo, uint64_t hi) { uint64_t end = us + (uint64_t)(seconds * 1e6); while (us < end) pass(rnd(lo, hi)); }
 inline void drain(uint64_t lo = PASS, uint64_t hi = PASS, double extra = 0.05) { while (!wireIdle()) pass(rnd(lo, hi)); runRand(extra, lo, hi); }
 // latched (last show()) and RAM colour of pixel px on jewel hp, as R,G,B

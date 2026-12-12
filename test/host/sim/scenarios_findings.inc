@@ -17,7 +17,7 @@ SCENARIO(f1_back_to_back_lines) {
     int bad = 0, n = 0;
     for (; n < 40; n++)
       bad += trial([=] {
-        srand(900 + n); const uint64_t lo = w[0], hi = w[1];
+        simSrand(900 + n); const uint64_t lo = w[0], hi = w[1];
         runRand(1.0, lo, hi);
         say("!**M:v=show\r!HFA:i=solid,c=ff0000\r!HRA:i=comet,c=00ff00\r!HTA:i=twinkle,c=0000ff\r"); runRand(1.0, lo, hi);
         CHECK(armed(0) && armed(1) && armed(2));
@@ -41,7 +41,7 @@ SCENARIO(f1_crlf_and_blank_lines) {                  // \r\n and stray terminato
 // bound the short-line burst does lose bytes: r11_margin_report prints where.
 static int burst408(uint64_t lo, uint64_t hi, int seed, bool loud = true) {
   return trial([=] {
-    srand(seed); runRand(1.0, lo, hi); say("!**M:v=show\r"); runRand(0.5, lo, hi);
+    simSrand(seed); runRand(1.0, lo, hi); say("!**M:v=show\r"); runRand(0.5, lo, hi);
     std::string burst;
     for (int i = 0; i < 4; i++) for (const char* u : {"F", "R", "T"}) {
       char b[48]; snprintf(b, sizeof b, "!H%sA:i=solid,c=ff0000,at=%d,am=2\r", u, 100 + i * 8); burst += b;   // 34 bytes each
@@ -55,7 +55,7 @@ static int burst408(uint64_t lo, uint64_t hi, int seed, bool loud = true) {
 }
 static int burstShort(uint64_t lo, uint64_t hi, int seed, bool loud = true) {
   return trial([=] {
-    srand(seed); runRand(1.0, lo, hi); long n0 = linesHandled;
+    simSrand(seed); runRand(1.0, lo, hi); long n0 = linesHandled;
     std::string burst; for (int i = 0; i < 80; i++) burst += "!HFX\r";   // 400 bytes
     say(burst.c_str()); runRand(2.5, lo, hi);
     if (!loud) { if (linesHandled - n0 != 80 || rxOverruns) failures++; return; }
@@ -114,11 +114,11 @@ SCENARIO(f1_led_only_fuzz) {                         // no '!' traffic, in any t
   for (int round = 0; round < 6; round++) {
     line("A105|2\r", 4.0);                           // a stock servo command stays the last one the stock parser saw
     for (int k = 0; k < 400; k++) {
-      int burst = 1 + rand() % 4; std::string b;
-      for (int j = 0; j < burst; j++) b += T[rand() % NT];
+      int burst = 1 + simRand() % 4; std::string b;
+      for (int j = 0; j < burst; j++) b += T[simRand() % NT];
       say(b.c_str());
-      uint64_t end = us + (uint64_t)(200000 + rand() % 600000);
-      while (us < end || !wireIdle()) pass((uint64_t)(300 + rand() % 5700));
+      uint64_t end = us + (uint64_t)(200000 + simRand() % 600000);
+      while (us < end || !wireIdle()) pass((uint64_t)(300 + simRand() % 5700));
     }
     run(200);                                        // long enough for both twitch timers to be overdue
     say(round % 2 ? "!**M:v=idle\r" : "!**X\r!**M:v=idle\r"); run(1.0, 3000);

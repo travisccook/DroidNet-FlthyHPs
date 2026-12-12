@@ -1,0 +1,61 @@
+"""Tests for tools/release_esp32.py (run from test/host/run.sh stage 3)."""
+import hashlib
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import release_esp32  # noqa: E402
+
+
+class ReleaseManifestTest(unittest.TestCase):
+    def test_manifest_size_and_sha(self):
+        m = release_esp32.build_manifest(b"abc", "1.1.0-esp32", "abc1234")
+        ota = m["files"]["ota"]
+        self.assertEqual(ota["size"], 3)
+        self.assertEqual(ota["sha256"], hashlib.sha256(b"abc").hexdigest())
+        self.assertEqual(ota["file"], "flthyhps-qtpys3.bin")
+
+    def test_manifest_fixed_fields(self):
+        m = release_esp32.build_manifest(b"x", "1.1.0-esp32", "abc1234")
+        self.assertEqual(m["node"], "FlthyHPs")
+        self.assertEqual(m["version"], "1.1.0-esp32")
+        self.assertEqual(m["built_from_commit"], "abc1234")
+        self.assertEqual(m["board"], "adafruit_qtpy_esp32s3_n4r2")
+        self.assertEqual(m["chip_family"], 1)
+        self.assertEqual(m["ota"]["method"], "wcb-relay")
+        self.assertEqual(m["ota"]["packet_types"],
+                         {"begin": 20, "data": 21, "ack": 22, "end": 23, "abort": 24})
+        self.assertEqual(m["ota"]["data_payload"], 192)
+        self.assertIs(m["tested_on_hardware"], False)
+        self.assertIn("30 s", m["ota_requires"])
+
+    def test_read_fw_version(self):
+        self.assertEqual(
+            release_esp32.read_fw_version('#define MESH_FW_VERSION "1.1.0-esp32"\n'), "1.1.0-esp32")
+        with self.assertRaises(ValueError):
+            release_esp32.read_fw_version("// nothing here\n")
+
+    def test_refuses_empty_bin(self):
+        with self.assertRaises(ValueError):
+            release_esp32.build_manifest(b"", "1.1.0-esp32", "abc1234")
+
+
+    def test_env_in_manifest_and_rollbacktest_marked(self):
+        m = release_esp32.build_manifest(b"x", "1.1.0-esp32", "abc1234")
+        self.assertEqual(m["env"], "FlthyHPs-qtpys3")
+        r = release_esp32.build_manifest(b"x", "1.1.0-esp32", "abc1234",
+                                         env="FlthyHPs-qtpys3-rollbacktest")
+        self.assertEqual(r["env"], "FlthyHPs-qtpys3-rollbacktest")
+        self.assertEqual(r["version"], "1.1.0-esp32-rollbacktest")
+        self.assertEqual(r["files"]["ota"]["file"], "flthyhps-qtpys3-rollbacktest.bin")
+
+    def test_build_path_follows_env(self):
+        self.assertTrue(release_esp32.build_bin_path("FlthyHPs-qtpys3-rollbacktest").endswith(
+            ".pio/build/FlthyHPs-qtpys3-rollbacktest/firmware.bin"))
+        with self.assertRaises(ValueError):
+            release_esp32.build_bin_path("FlthyHPs")   # the AVR env has no OTA image
+
+
+if __name__ == "__main__":
+    unittest.main()
