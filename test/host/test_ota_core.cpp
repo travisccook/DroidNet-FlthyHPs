@@ -242,7 +242,44 @@ static void test_begin_supersedes() {
   CHECK(f.abortCalls == 1 && r.ack.status == ST_OK && r.ack.sessionId == 9 && s.active() && s.written() == 0);
 }
 
+static void test_touch_restarts_idle_window() {
+  MAKE;
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 1000), 0);
+  s.touch(8000);                      // the glue re-stamps after the slot erase returns
+  s.tick(37999); CHECK(s.active());
+  s.tick(38001); CHECK(!s.active());
+  s.touch(50000); CHECK(!s.active()); // no-op without a session
+}
+
+static void test_end_mismatched_session_offset_zero() {
+  MAKE;
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 1000));
+  feed(s, data(20, 3, 7, 0, 192));
+  Reply r = feed(s, ctrl(PT_END, 20, 3, 0, 8, 0));
+  CHECK(r.send && r.ack.status == ST_ERR && r.ack.ackedOffset == 0 && !r.reboot);
+  CHECK(s.active() && s.written() == 192);   // the live session is untouched
+}
+
+static void test_abort_other_session_ignored() {
+  MAKE;
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 1000));
+  feed(s, data(20, 3, 7, 0, 192));
+  Reply r = feed(s, ctrl(PT_ABORT, 20, 3, 0, 8, 0));
+  CHECK(r.send && r.ack.status == ST_OK && r.ack.ackedOffset == 0 && r.ack.sessionId == 8);
+  CHECK(s.active() && s.written() == 192 && f.abortCalls == 0);
+}
+
+static void test_frame_length_filter() {
+  CHECK(isOtaFrameLength(55) && isOtaFrameLength(243));
+  CHECK(!isOtaFrameLength(0) && !isOtaFrameLength(54) && !isOtaFrameLength(56));
+  CHECK(!isOtaFrameLength(242) && !isOtaFrameLength(244) && !isOtaFrameLength(252) && !isOtaFrameLength(-1));
+}
+
 int main() {
+  test_touch_restarts_idle_window();
+  test_end_mismatched_session_offset_zero();
+  test_abort_other_session_ignored();
+  test_frame_length_filter();
   test_sizes();
   test_begin_ok();
   test_begin_wrong_family();

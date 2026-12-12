@@ -70,7 +70,7 @@ static QueueHandle_t                     gOtaQueue = nullptr;
 // Wi-Fi task: copy and return. Never blocks; a full queue drops and the relay resends from its cursor.
 static void otaRawHook(const uint8_t* /*mac*/, const uint8_t* data, int len) {
   if (!gOtaQueue || !data) return;
-  if (len != (int)sizeof(flthyota::CtrlPkt) && len != (int)sizeof(flthyota::DataPkt)) return;
+  if (!flthyota::isOtaFrameLength(len)) return;
   OtaPktSlot s;
   memcpy(s.buf, data, (size_t)len);
   s.len = (uint16_t)len;
@@ -80,6 +80,7 @@ static void otaRawHook(const uint8_t* /*mac*/, const uint8_t* data, int len) {
 // Called from meshBegin() before wcb.begin().
 void meshOtaAttach() {
   if (!gOtaQueue) gOtaQueue = xQueueCreate(12, sizeof(OtaPktSlot));
+  if (!gOtaQueue) { Serial.println(F("[ota] DISABLED: could not create the OTA packet queue (out of memory)")); return; }
   wcb.onRawPacket(otaRawHook);
 }
 
@@ -109,6 +110,7 @@ static bool meshOtaService() {
     bool wasActive = gOtaSession.active();
     uint8_t type = s.buf[40];
     flthyota::Reply r = gOtaSession.onPacket(s.buf, s.len, millis());
+    if (type == flthyota::PT_BEGIN) gOtaSession.touch(millis());   // the erase must not eat the idle window
     if (!r.send) continue;
     otaSend(r.ack);
     if (type == flthyota::PT_BEGIN) {
@@ -132,7 +134,8 @@ static bool meshOtaService() {
   }
   gOtaSession.tick(millis());
 
-  for (uint8_t n = 1; n <= MESH_WCB_QUANTITY; n++) {
+  // Any WCB heard since boot counts, including a learned one above the configured quantity.
+  for (uint8_t n = 1; n <= WCB_MAX_BOARDS; n++) {
     if (wcb.isOnline(n)) { gOtaGate.meshHeard(); break; }
   }
   switch (gOtaGate.poll(millis())) {
@@ -144,7 +147,10 @@ static bool meshOtaService() {
       Serial.println(F("[ota] mesh not heard within 30 s: rolling back"));
       otaServosOff();
       delay(100);
-      esp_ota_mark_app_invalid_rollback_and_reboot();
+      {
+        esp_err_t e = esp_ota_mark_app_invalid_rollback_and_reboot();   // returns only if it failed
+        Serial.printf("[ota] ROLLBACK FAILED: %s (staying on this image)\n", esp_err_to_name(e));
+      }
       break;
     case flthyota::Verdict::NONE:
       break;

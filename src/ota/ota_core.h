@@ -50,6 +50,11 @@ struct __attribute__((packed)) DataPkt {
 static_assert(sizeof(CtrlPkt) == 55,  "OTA control struct must stay 55 B (WCB wire format)");
 static_assert(sizeof(DataPkt) == 243, "OTA data struct must stay 243 B (WCB wire format)");
 
+// The two OTA frame sizes. The raw-packet hook keeps only these (both are unique on the mesh).
+constexpr bool isOtaFrameLength(int len) {
+  return len == (int)sizeof(CtrlPkt) || len == (int)sizeof(DataPkt);
+}
+
 struct Reply {
   bool    send;     // send `ack` to ack.targetWCB (the relay)
   CtrlPkt ack;
@@ -69,6 +74,10 @@ class Session {
 
   bool     active()  const { return _active; }
   uint32_t written() const { return _active ? _written : 0; }
+
+  // Restart the idle window now. The glue calls it after a BEGIN returns, because the slot erase inside
+  // begin() blocks for seconds and must not come out of the first 30 s. No-op without a session.
+  void touch(uint32_t nowMs) { if (_active) _lastMs = nowMs; }
 
   // Idle reaper: a session with no in-session frame for SESSION_TIMEOUT_MS is aborted.
   void tick(uint32_t nowMs) {
@@ -98,14 +107,16 @@ class Session {
       }
       case PT_END: {
         bool ok = end(p.sessionId);
-        // end() has cleared _active on every path, so the offset here is always 0. That zero is
-        // what separates an END answer from a late DATA cursor ACK: never report written bytes here.
-        Reply e = ack(p.sourceWCB, p.sessionId, ok ? ST_OK : ST_ERR, written());
+        // An END answer always carries offset 0: that zero is what separates it from a late DATA
+        // cursor ACK, so a lost or failed END can never read as a verified update. (An END for
+        // another session leaves the live one running; its answer is still ERR with 0.)
+        Reply e = ack(p.sourceWCB, p.sessionId, ok ? ST_OK : ST_ERR, 0);
         e.reboot = ok;
         return e;
       }
       case PT_ABORT:
-        teardown();
+        // A stale or resent ABORT for another session must not kill the live one.
+        if (!_active || p.sessionId == _session) teardown();
         return ack(p.sourceWCB, p.sessionId, ST_OK, 0);
       default:
         return r;   // PT_ACK is relay-side; this board is never a relay

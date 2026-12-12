@@ -5,7 +5,10 @@
 #   `git rev-parse --short=7 HEAD`            the commit, as firmware/build-image.sh names images
 #   + "-dirty"                                when `git status --porcelain` lists anything
 #   "unknown"                                 when git fails (no git, not a checkout)
+#   $WDP_FW_PIN, when set                     test/host/avr_identity.sh only: two trees then stamp alike,
+#                                             so their images can be compared byte for byte
 # env.StringifyMacro() does the quoting (PlatformIO docs, build_flags: Stringification).
+import os
 import subprocess
 
 Import("env")  # noqa: F821 -- SCons builtin
@@ -26,5 +29,6 @@ try:
 except (OSError, subprocess.CalledProcessError):
     fw = "unknown"
 
+fw = os.environ.get("WDP_FW_PIN") or fw
 env.Append(CPPDEFINES=[("WDP_FW", env.StringifyMacro(fw))])  # noqa: F821
 print("WDP_FW = %s" % fw)

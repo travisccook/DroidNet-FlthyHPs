@@ -21,6 +21,8 @@
 #   5.  native_ext.h (H<unit>B<level> brightness) parser unit tests
 #   6.  native_ext.h fuzz + differential (ASan/UBSan; fork-local, not the shared fuzz_parsers.cpp)
 #   6q. mesh line queue unit tests (the ESP32 build's Wi-Fi-task -> loop hand-off; ASan/UBSan)
+#   6t. the same queue across two threads with a real lock (ThreadSanitizer where the compiler has it)
+#   6f. mesh settings fingerprint (a saved channel is used only for the settings it was saved under)
 #   6o. OTA session core unit tests (the ESP32 build's WCB relay OTA target; ASan/UBSan)
 #   6v. OTA validity gate unit tests (a new image keeps itself only if it hears the mesh)
 #   6r. tools/release_esp32.py unit tests (the OTA image + manifest)
@@ -306,6 +308,19 @@ stage 6  "native_ext fuzz + differential (deterministic)" "$SANCXX" -std=c++17 -
 # carries every mesh command from WCB_Client's Wi-Fi-task callback to loop(); src/ota/ is the target
 # side of the WCB relay OTA protocol (ported from NaviCore) and the 30 s keep-or-roll-back gate.
 stage 6q "mesh line queue unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_line_queue.cpp
+if want 6t; then
+  STAGE="6t"; echo "[6t] mesh line queue across two threads, real lock (ESP32 build)"
+  echo 'int main(){return 0;}' > "$OUT/tsan.cpp"
+  if "$CXX" -fsanitize=thread "$OUT/tsan.cpp" -o "$OUT/tsan" 2>/dev/null && "$OUT/tsan" 2>/dev/null; then
+    "$CXX" -std=c++17 -O1 -g -fsanitize=thread -pthread test_line_queue_threads.cpp -o "$OUT/stage_6t"
+  else
+    echo "    (no ThreadSanitizer here: built with $SANCXX ${SAN:+ASan+UBSan} instead)"
+    "$SANCXX" -std=c++17 -O1 -g $SAN -pthread test_line_queue_threads.cpp -o "$OUT/stage_6t"
+  fi
+  "$OUT/stage_6t"
+  RAN="$RAN 6t"
+fi
+stage 6f "mesh settings fingerprint unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_mesh_fingerprint.cpp
 stage 6o "OTA session core unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_core.cpp
 stage 6v "OTA validity gate unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_validity.cpp
 if want 6r; then

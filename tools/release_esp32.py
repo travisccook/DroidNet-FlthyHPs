@@ -29,6 +29,29 @@ def read_fw_version(mesh_intake_text):
     return m.group(1)
 
 
+def check_version_in_image(image, version):
+    """The image must carry the version the manifest will claim (it announces it on the mesh)."""
+    if version.encode() not in image:
+        raise ValueError(f"the image does not contain version {version}: it is a stale build. "
+                         "Rebuild it, then run this again.")
+
+
+def newer_sources(bin_mtime, source_mtimes):
+    """Source files changed after the image was built."""
+    return sorted(p for p, m in source_mtimes.items() if m > bin_mtime)
+
+
+def _source_mtimes():
+    out = {}
+    for top in ("src", "include", "lib"):
+        for dirpath, _, files in os.walk(os.path.join(ROOT, top)):
+            for fn in files:
+                p = os.path.join(dirpath, fn)
+                out[os.path.relpath(p, ROOT)] = os.path.getmtime(p)
+    out["platformio.ini"] = os.path.getmtime(os.path.join(ROOT, "platformio.ini"))
+    return out
+
+
 def build_bin_path(env):
     if env not in OTA_ENVS:
         raise ValueError(f"{env} is not an OTA env (one of: {', '.join(OTA_ENVS)})")
@@ -86,6 +109,14 @@ def main():
         image = f.read()
     with open(os.path.join(ROOT, "src", "mesh", "mesh_intake.h")) as f:
         version = read_fw_version(f.read())
+    try:
+        check_version_in_image(image, version)
+    except ValueError as e:
+        sys.exit(str(e))
+    newer = newer_sources(os.path.getmtime(src), _source_mtimes())
+    if newer:
+        print(f"WARNING: {len(newer)} source file(s) changed after this image was built "
+              f"(e.g. {newer[0]}). Rebuild with `pio run -e {env}` unless that is intended.")
     commit = _git("rev-parse", "--short", "HEAD")
     if _git("status", "--porcelain"):
         commit += "-dirty"

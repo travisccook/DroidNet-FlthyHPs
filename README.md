@@ -89,7 +89,8 @@ non-latching render primitive a no-op). Verified here:
   identity and its `Serial` adapter, with a 13-character `-dirty` fw and with none.
 - `test/host/test_line_queue.cpp` — 55 checks on the queue that carries mesh commands into the
   parser on the ESP32 build (order, overflow, truncation, line breaks, clearing after an OTA), under
-  ASan/UBSan; `test/host/test_ota_core.cpp` and `test_ota_validity.cpp` — 41 and 13 checks of the ESP32
+  ASan/UBSan, and across two threads with a real lock under ThreadSanitizer; `test/host/test_ota_core.cpp`
+  and `test_ota_validity.cpp` — 51 and 13 checks of the ESP32
   build's mesh OTA target (the WCB relay protocol, ported from NaviCore) and its 30 s rollback rule.
 - `bash test/host/run.sh` now finishes by cross-compiling the firmware for real, for both the
   ATmega2560 and the ESP32-S3, and checks the ESP32 image has no I2C-slave or serial command intake
@@ -428,7 +429,9 @@ bash test/host/run.sh
 # [5]  native_ext brightness parser unit tests     -> 77/77 checks
 # [6]  native_ext fuzz + differential              -> 2,965,122 checks (ASan/UBSan)
 # [6q] mesh line queue unit tests (ESP32 build)   -> 55/55 checks (ASan/UBSan)
-# [6o] OTA session core unit tests (ESP32 build)  -> 41/41 checks (ASan/UBSan)
+# [6t] the same queue across two threads           -> 200,000 lines, real lock (ThreadSanitizer)
+# [6f] mesh settings fingerprint unit tests      -> 8/8 checks (ASan/UBSan)
+# [6o] OTA session core unit tests (ESP32 build)  -> 51/51 checks (ASan/UBSan)
 # [6v] OTA validity gate unit tests (ESP32 build) -> 13/13 checks (ASan/UBSan)
 # [6r] tools/release_esp32.py unit tests
 # [7]  REAL cross-compile: ATmega2560 (firmware and the bench probe build) AND ESP32-S3 (firmware,
@@ -464,6 +467,12 @@ pio run -e FlthyHPs-qtpys3                  # build
 pio run -e FlthyHPs-qtpys3 -t upload        # flash over USB-C
 pio device monitor -e FlthyHPs-qtpys3       # debug log: every mesh command prints as "[mesh] W<n>: <line>"
 ```
+
+The board remembers the channel the mesh last moved to, together with a fingerprint of the mesh settings;
+reflashed with other settings, it ignores the saved channel and starts on the default one.
+
+To prove an ESP32-only change left the AVR image alone: `test/host/avr_identity.sh origin/main` builds
+both with the same version stamp and compares the two images byte for byte.
 
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the

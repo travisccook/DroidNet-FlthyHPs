@@ -36,6 +36,7 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #include <WCB_Client.h>
 #pragma pop_macro("VERSION")
 #include "line_queue.h"
+#include "mesh_fingerprint.h"
 
 #define MESH_FW_VERSION "1.1.0-esp32"
 
@@ -57,10 +58,13 @@ static void onWcbCommand(uint8_t sender, const char* cmd) {
 // Loop task (WCB_Client calls it from update()), so the NVS write is safe. Save the mesh's new
 // channel so the next boot starts there; return false so the library moves the radio live
 // (this board runs no SoftAP).
+static const uint32_t kMeshFingerprint = meshFingerprint(MESH_MAC_OCT2, MESH_MAC_OCT3, MESH_PASSWORD);
+
 static bool onMeshChannelMove(uint8_t channel) {
   Preferences prefs;
   prefs.begin("flthymesh", false);
   prefs.putUChar("ch", channel);
+  prefs.putULong("fp", kMeshFingerprint);   // the channel belongs to these mesh settings
   prefs.end();
   Serial.printf("[mesh] channel moved to %u (saved)\n", channel);
   return false;
@@ -73,8 +77,15 @@ void meshOtaAttach();   // src/mesh/mesh_ota.h: registers the OTA raw-packet hoo
 
 static void meshBegin() {
   Preferences prefs;
-  prefs.begin("flthymesh", true);
+  prefs.begin("flthymesh", false);
   uint8_t ch = prefs.getUChar("ch", 0);   // 0 = never moved: use the library default
+  if (ch && prefs.getULong("fp", 0) != kMeshFingerprint) {
+    // Saved under other mesh settings (a reflash for another mesh): start on the default channel.
+    Serial.printf("[mesh] saved channel %u belongs to other mesh settings: ignored\n", (unsigned)ch);
+    prefs.remove("ch");
+    prefs.remove("fp");
+    ch = 0;
+  }
   prefs.end();
   if (ch) wcb.setMeshChannel(ch);
   wcb.onChannelMove(onMeshChannelMove);

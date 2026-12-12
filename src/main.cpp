@@ -1322,7 +1322,11 @@ void RCHP(byte hp, byte type) {
   unsigned int servo1;
   unsigned int servo2;
     #ifndef ENABLEBASICHP
+#if defined(ARDUINO_ARCH_ESP32)
+      RCinputCh1 = pulseIn(RCPIN, HIGH, 50000UL); // ESP32: 50 ms, not the 1 s default, so a missing receiver can't starve wcb.update()
+#else
       RCinputCh1 = pulseIn(RCPIN, HIGH); // each channel
+#endif
       //Serial.println(RCinputCh1);
       if(RCinputCh1>0) {
         enableServos();

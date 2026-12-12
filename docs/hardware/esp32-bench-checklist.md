@@ -4,7 +4,8 @@ First power-up of the `FlthyHPs-qtpys3` build. Nothing here has run on hardware 
 the bench with jewels and servos **not** installed in the dome. Wiring:
 `docs/hardware/qtpy-esp32s3-pinout.html`. Spec: `docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`.
 
-Before you start: every WCB on firmware 6.0 or later; `include/mesh_config.h` filled in from `?WCBM`,
+Before you start: every WCB on firmware 6.0 or later, with ETM on and checksums on (`?ETM,CHKSM` on; WCB_Client
+checksums every command by default, and a mesh with checksums off drops them, with only a USB log line to show for it); `include/mesh_config.h` filled in from `?WCBM`,
 `?WCBP` and `?WCBQ`; the device ID is free (or 20 with `?SPECIAL,ON` on the WCBs).
 Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
 
@@ -20,7 +21,10 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
   "Prefix handling" bullet. If anything precedes the command (for example `;` or `:H`), the intake
   needs a strip step, which is a follow-up change. Pass: the spec records what actually arrives.
 - [ ] **5. Jewels on 3.3 V data.** Run a colour sequence on all three (for example `A0055`, all blue; then a rainbow
-  `A006`). Pass: correct colours, no flicker. If one flickers, put a 1N4001 in that jewel's 5 V wire.
+  `A006`). Pass: correct colours, no flicker. If one flickers, first suspect the driver, not the voltage: NeoPixel 1.16 drives
+  all three jewels from one RMT channel and sets it up again whenever it switches pins. Note whether the flicker
+  follows a jewel or happens on every frame, and report it. Only if it follows one jewel, put a 1N4001 in that
+  jewel's 5 V wire.
 - [ ] **6. Servos through the PCA9685.** Send `F1011` (front holo to center), then `A104` (random positions).
   Pass: the servos move, and go quiet (OE off) shortly after each move.
 - [ ] **7. Contract show.** Run a short DroidNet contract show aimed at this board.
@@ -31,6 +35,10 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
 - [ ] **9. Channel move.** Move the mesh with `?WCBCH`, wait for `[mesh] channel moved to <n> (saved)`,
   then reset the board.
   Pass: after the reboot it shows `[mesh] joined…` and step 3 still works.
+- [ ] **9b. Channel after a reflash for another mesh.** After step 9, change `MESH_MAC_OCT3` (or the password)
+  in `mesh_config.h`, flash by USB, then put it back and flash again.
+  Pass: the first boot logs `saved channel <n> belongs to other mesh settings: ignored`; the board starts on
+  the default channel.
 - [ ] **10. Delay feel.** Fire a command from the WCB console and watch the jewel.
   Pass: it feels immediate. Note anything that seems slow.
 

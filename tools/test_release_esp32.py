@@ -57,5 +57,15 @@ class ReleaseManifestTest(unittest.TestCase):
             release_esp32.build_bin_path("FlthyHPs")   # the AVR env has no OTA image
 
 
+    def test_version_must_be_in_image(self):
+        release_esp32.check_version_in_image(b"..FlthyHPs\x001.1.0-esp32\x00..", "1.1.0-esp32")
+        with self.assertRaises(ValueError):
+            release_esp32.check_version_in_image(b"..1.0.0-esp32..", "1.1.0-esp32")
+
+    def test_stale_build_detected(self):
+        self.assertEqual(release_esp32.newer_sources(100.0, {"a.cpp": 90.0, "b.h": 99.9}), [])
+        self.assertEqual(release_esp32.newer_sources(100.0, {"a.cpp": 90.0, "b.h": 101.0}), ["b.h"])
+
+
 if __name__ == "__main__":
     unittest.main()
