@@ -1,0 +1,93 @@
+// WCB mesh intake for the ESP32 (FlthyHPs-qtpys3) build. Copyright (c) 2026 Travis Cook.
+// SPDX-License-Identifier: MIT
+//
+// Commands reach this board ONLY over the WCB ESP-NOW mesh, through Greg Hulette's WCB_Client
+// library. WCB_Client delivers each command on the Wi-Fi task, so the callback only copies it into
+// a spinlock-guarded LineQueue; loop() takes lines off it into main.cpp's existing
+// inputString/stringComplete path, so the native parser and the contract layer are unchanged.
+// Spec: docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md
+//
+// Included by main.cpp after INPUTBUFFERLEN is defined, under #if defined(ARDUINO_ARCH_ESP32).
+#pragma once
+
+#if __has_include("mesh_config.h")
+  #include "mesh_config.h"
+#elif defined(MESH_USE_EXAMPLE_CONFIG)
+  #include "mesh_config.example.h"
+#else
+  #error "Copy include/mesh_config.example.h to include/mesh_config.h and fill it in from ?WCBM, ?WCBP and ?WCBQ on any WCB."
+#endif
+
+#include <Arduino.h>
+#include <Preferences.h>
+// main.cpp (upstream) defines VERSION as a macro; WCB_Client's headers declare a constant of that
+// name. Hide the macro for this include only, rather than renaming upstream's.
+#pragma push_macro("VERSION")
+#undef VERSION
+#include <WCB_Client.h>
+#pragma pop_macro("VERSION")
+#include "line_queue.h"
+
+#define MESH_FW_VERSION "1.0.0-esp32"
+
+// Spinlock for the queue: push() runs on the Wi-Fi task, pop() on the loop task, possibly on the
+// other core.
+struct Esp32Lock {
+  portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+  void lock()   { portENTER_CRITICAL(&mux); }
+  void unlock() { portEXIT_CRITICAL(&mux); }
+};
+
+static LineQueue<Esp32Lock, 8, INPUTBUFFERLEN> gMeshQueue;
+
+// Wi-Fi task: copy and return. No Serial, no String, no allocation here.
+static void onWcbCommand(uint8_t sender, const char* cmd) {
+  gMeshQueue.push(sender, cmd);
+}
+
+// Loop task (WCB_Client calls it from update()), so the NVS write is safe. Save the mesh's new
+// channel so the next boot starts there; return false so the library moves the radio live
+// (this board runs no SoftAP).
+static bool onMeshChannelMove(uint8_t channel) {
+  Preferences prefs;
+  prefs.begin("flthymesh", false);
+  prefs.putUChar("ch", channel);
+  prefs.end();
+  Serial.printf("[mesh] channel moved to %u (saved)\n", channel);
+  return false;
+}
+
+static WCB_Client wcb(MESH_MAC_OCT2, MESH_MAC_OCT3, MESH_PASSWORD, MESH_WCB_QUANTITY,
+                      MESH_DEVICE_ID, onWcbCommand);
+
+static void meshBegin() {
+  Preferences prefs;
+  prefs.begin("flthymesh", true);
+  uint8_t ch = prefs.getUChar("ch", 0);   // 0 = never moved: use the library default
+  prefs.end();
+  if (ch) wcb.setMeshChannel(ch);
+  wcb.onChannelMove(onMeshChannelMove);
+  wcb.setIdentity("FlthyHPs", MESH_FW_VERSION, "qtpys3", "hp.servo hp.led");
+  if (!wcb.begin()) Serial.println(F("[mesh] begin failed"));
+  else Serial.printf("[mesh] joined as device %u\n", (unsigned)MESH_DEVICE_ID);
+}
+
+// Call on EVERY loop() pass: wcb.update() drives heartbeats, channel sync and retries.
+// Takes one queued line into `out` only when canTake (the parser has finished the last one);
+// returns true when it did.
+static bool meshService(String& out, bool canTake) {
+  wcb.update();
+  static uint16_t lastDropped = 0;
+  uint16_t dropped = gMeshQueue.dropped();
+  if (dropped != lastDropped) {
+    Serial.printf("[mesh] dropped %u\n", (unsigned)dropped);
+    lastDropped = dropped;
+  }
+  if (!canTake) return false;
+  char line[INPUTBUFFERLEN];
+  uint8_t sender = 0;
+  if (!gMeshQueue.pop(line, &sender)) return false;
+  Serial.printf("[mesh] W%u: %s\n", (unsigned)sender, line);
+  out = line;
+  return true;
+}

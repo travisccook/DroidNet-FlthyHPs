@@ -706,6 +706,9 @@ bool statusLit = false;
 ///*****   / never moves a servo. See src/contract/*.          *****///
 //////////////////////////////////////////////////////////////////////
 #include "contract/ContractFlthy.h"
+#if defined(ARDUINO_ARCH_ESP32)
+#include "mesh/mesh_intake.h"            // WCB mesh -> line queue -> inputString (ESP32 only)
+#endif
 
 
 //////////////////////////////////////////////////////////////////////
@@ -761,6 +764,9 @@ void setup() {
   #ifdef DEBUG
   Serial.println(F("Entering Setup..."));
   #endif
+#if defined(ARDUINO_ARCH_ESP32)
+  meshBegin();                             // join the WCB mesh: the only command source on this board
+#endif
   
   //////////////////////////////////////////////////////
   ///                Status LED Setup                ///
@@ -819,6 +825,12 @@ void setup() {
 
 void loop(){
   int commandLength;
+#if defined(ARDUINO_ARCH_ESP32)
+  if (meshService(inputString, !stringComplete)) {   // every pass: also drives wcb.update()
+    stringComplete = true;
+    statusLEDOn();
+  }
+#endif
     
   Servos::move(millis());  // this performs the actual moves
   

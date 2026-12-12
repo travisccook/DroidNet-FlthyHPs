@@ -30,7 +30,7 @@ class LineQueue {
       _senders[slot] = sender;
       _count++;
     } else if (_dropped < 65535) {
-      _dropped++;
+      _dropped = (uint16_t)(_dropped + 1);   // volatile: read from the other task
     }
     _lock.unlock();
     return ok;
