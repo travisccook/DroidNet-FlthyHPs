@@ -694,7 +694,17 @@ const uint32_t basicColors[10][10] = {{     C_RED,  C_YELLOW,   C_GREEN,   C_CYA
  #define HP_NEO_TYPE (NEO_GRB + NEO_KHZ800)
 #endif
 
+#if defined(ARDUINO_ARCH_ESP32)
+// NeoPixel 1.16 creates its ESP32 show mutex only in the (n, pin, type) constructor, and show() silently
+// does nothing without it. Construct every strip that way, so the jewels never depend on statusPixel.
+Adafruit_NeoPixel neoStrips[HPCOUNT] = {
+  Adafruit_NeoPixel(NEO_JEWEL_LEDS, QTPY_PIN_JEWEL_FRONT, HP_NEO_TYPE),
+  Adafruit_NeoPixel(NEO_JEWEL_LEDS, QTPY_PIN_JEWEL_REAR,  HP_NEO_TYPE),
+  Adafruit_NeoPixel(NEO_JEWEL_LEDS, QTPY_PIN_JEWEL_TOP,   HP_NEO_TYPE)
+};
+#else
 Adafruit_NeoPixel neoStrips[HPCOUNT];
+#endif
 #if defined(ARDUINO_ARCH_ESP32)
 Adafruit_NeoPixel statusPixel(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);   // onboard status LED
 bool statusLit = false;

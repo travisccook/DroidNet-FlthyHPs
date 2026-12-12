@@ -8,22 +8,24 @@
 # come ONLY from the WCB mesh (spec: docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md),
 # so those paths must be absent from the image.
 #
-# Usage: esp32_build_checks.sh [path/to/firmware.elf]   (run after `pio run -e FlthyHPs-qtpys3`)
+# Checked on the OBJECT file src/main.cpp.o, not the linked ELF: the linker strips any function
+# nothing calls, so an ungated serialEvent() would vanish from the ELF and a check there could never
+# fail (the final review proved exactly that). In the object file every definition is still present.
+#
+# Usage: esp32_build_checks.sh [path/to/main.cpp.o]   (run after `pio run -e FlthyHPs-qtpys3`)
 set -e
 cd "$(dirname "$0")"
-ELF="${1:-../../.pio/build/FlthyHPs-qtpys3/firmware.elf}"
+OBJ="${1:-../../.pio/build/FlthyHPs-qtpys3/src/main.cpp.o}"
 NM="$(ls "$HOME"/.platformio/packages/toolchain-xtensa-esp*/bin/*-nm 2>/dev/null | head -1)"
-if [ ! -f "$ELF" ] || [ -z "$NM" ]; then
-  echo "FAIL: need $ELF and an xtensa nm (build the FlthyHPs-qtpys3 env first)"; exit 1
+if [ ! -f "$OBJ" ] || [ -z "$NM" ]; then
+  echo "FAIL: need $OBJ and an xtensa nm (build the FlthyHPs-qtpys3 env first)"; exit 1
 fi
-SYMS="$("$NM" -C "$ELF")"
+SYMS="$("$NM" -C --defined-only "$OBJ")"
 fail=0
-forbid() {  # $1 = regex over `nm -C` output, $2 = why
+forbid() {  # $1 = regex over `nm -C --defined-only` output, $2 = why
   if grep -qE "$1" <<<"$SYMS"; then echo "FAIL: $2"; grep -E "$1" <<<"$SYMS" | head -3; fail=1; fi
 }
-forbid ' i2cEvent\('           'i2cEvent() is linked: the I2C-slave command intake must not exist on ESP32'
-# (TwoWire::onReceive itself stays linked from the core's own Wire library whatever we do, so the
-#  check is on OUR handler: with i2cEvent absent, nothing registers an I2C-slave receive.)
-forbid ' T serialEvent\(\)'    'serialEvent() is defined: USB serial is debug output only on ESP32'
+forbid ' i2cEvent\(int\)'      'i2cEvent() is defined: the I2C-slave command intake must not exist on ESP32'
+forbid ' serialEvent\(\)'      'serialEvent() is defined: USB serial is debug output only on ESP32'
 [ $fail -eq 0 ] && echo "ESP32 image checks OK (no I2C-slave or serial command intake)"
 exit $fail

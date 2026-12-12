@@ -18,6 +18,15 @@
   #error "Copy include/mesh_config.example.h to include/mesh_config.h and fill it in from ?WCBM, ?WCBP and ?WCBQ on any WCB."
 #endif
 
+#if !defined(MESH_USE_EXAMPLE_CONFIG)
+// A copied-but-unedited mesh_config.h would build and flash a board that can never join the mesh.
+constexpr bool meshStrEq(const char* a, const char* b) {
+  return *a == *b && (*a == '\0' || meshStrEq(a + 1, b + 1));
+}
+static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
+              "include/mesh_config.h still has the example values: fill it in from ?WCBM, ?WCBP and ?WCBQ on any WCB.");
+#endif
+
 #include <Arduino.h>
 #include <Preferences.h>
 // main.cpp (upstream) defines VERSION as a macro; WCB_Client's headers declare a constant of that
