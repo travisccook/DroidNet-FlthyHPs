@@ -167,6 +167,9 @@
 #include <Adafruit_PWMServoDriver.h>     // Source: https://github.com/adafruit/Adafruit-PWM-Servo-Driver-Library
 #include <Servos.h>                      // Source: https://drive.google.com/file/d/0B5B8A65frsBgZ3VpeGxpM1lzaFE/edit  Thanks BHD!
 #include "functions.h"                   // Function declarations
+#if defined(ARDUINO_ARCH_ESP32)
+#include "board/pins_qtpys3.h"
+#endif
 
 
 #define VERSION 8
@@ -225,7 +228,11 @@
 ///*****               Arduino Digital Pin Assignments for LEDs           *****///
 ///*****                                                                  *****///
 //////////////////////////////////////////////////////////////////////////////////
+#if defined(ARDUINO_ARCH_ESP32)
+const byte LEDpins[HPCOUNT]   = {QTPY_PIN_JEWEL_FRONT, QTPY_PIN_JEWEL_REAR, QTPY_PIN_JEWEL_TOP};   // {Front, Rear, Top}
+#else
 const byte LEDpins[HPCOUNT]   = {2,3,4};   // {Front, Rear, Top}
+#endif
 
 //////////////////////////////////////////////////////////////////////////////////////////
 ///*****                         Servo Board Pin Assignments                      *****///
@@ -257,7 +264,11 @@ const byte HPpins[HPCOUNT][2] = {{0,1},           // Front HP Pins
 ///*****                   an additional servo board.                     *****///
 ///*****                                                                  *****///
 //////////////////////////////////////////////////////////////////////////////////
+#if defined(ARDUINO_ARCH_ESP32)
+#define OUTPUT_ENABLED_PIN QTPY_PIN_OE
+#else
 #define OUTPUT_ENABLED_PIN 10       
+#endif
 #define OUTPUT_ENABLED_ON true   
    
 
@@ -277,7 +288,11 @@ const byte HPpins[HPCOUNT][2] = {{0,1},           // Front HP Pins
 ///*****            Arduino Digital Pin Assignment for RC Input           *****///
 ///*****                                                                  *****///
 //////////////////////////////////////////////////////////////////////////////////
+#if defined(ARDUINO_ARCH_ESP32)
+#define RCPIN QTPY_PIN_RC
+#else
 #define RCPIN 9
+#endif
 
 //////////////////////////////////////////////////////////////////////////////////
 ///*****             Pulse Width Range of RC Stick/Controller             *****///
@@ -680,6 +695,10 @@ const uint32_t basicColors[10][10] = {{     C_RED,  C_YELLOW,   C_GREEN,   C_CYA
 #endif
 
 Adafruit_NeoPixel neoStrips[HPCOUNT];
+#if defined(ARDUINO_ARCH_ESP32)
+Adafruit_NeoPixel statusPixel(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);   // onboard status LED
+bool statusLit = false;
+#endif
 
 //////////////////////////////////////////////////////////////////////
 ///*****   DroidNet Driveable-Animation Contract (LED-ONLY)    *****///
@@ -706,10 +725,18 @@ void setup() {
   Serial.begin(9600);                      // Starts Serial with a baudrate of 9600
   inputString.reserve(INPUTBUFFERLEN);     // DroidNet contract: reserve full buffer (fork spec §5.1)
 
+#if defined(ARDUINO_ARCH_ESP32)
+  Wire.begin();                            // I2C master only: commands come from the WCB mesh
+#else
   Wire.begin(I2CADDRESS);                  // Connects to I2C Bus and establishes address.
   Wire.onReceive(i2cEvent);                // Register event so when we receive something we jump to i2cEvent();
+#endif
 
+#if defined(ARDUINO_ARCH_ESP32)
+  randomSeed(esp_random());                // GPIO3 is a boot-strapping pin on the S3
+#else
   randomSeed(analogRead(3));               // Seeds psuedo-random number generator to make random more randomy.
+#endif
 
   Serial.print(F("\nFlthyHPs, Sketch Version 1.")); 
   Serial.println(VERSION);
@@ -738,7 +765,14 @@ void setup() {
   //////////////////////////////////////////////////////
   ///                Status LED Setup                ///
   //////////////////////////////////////////////////////
+#if defined(ARDUINO_ARCH_ESP32)
+  pinMode(NEOPIXEL_POWER, OUTPUT);
+  digitalWrite(NEOPIXEL_POWER, HIGH);
+  statusPixel.begin();
+  statusPixel.show();
+#else
   pinMode(STATUSLEDPIN, OUTPUT);
+#endif
   
   //////////////////////////////////////////////////////
   ///                  RC Input Setup                ///
@@ -1514,13 +1548,27 @@ void varResets(byte hp) {
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////////// 
 void statusLEDOn() {
+#if defined(ARDUINO_ARCH_ESP32)
+  statusPixel.setPixelColor(0, statusPixel.Color(0, 24, 0));
+  statusPixel.show();
+  statusLit = true;
+#else
   digitalWrite(STATUSLEDPIN, HIGH);
+#endif
   ledtimer = millis();
 }
 
 void statusLEDCheck() {
+#if defined(ARDUINO_ARCH_ESP32)
+  if(statusLit && millis() - ledtimer >= STATUSLEDMSECS) {   // clear once, not every loop pass
+    statusPixel.setPixelColor(0, 0);
+    statusPixel.show();
+    statusLit = false;
+  }
+#else
   if(millis() - ledtimer >= STATUSLEDMSECS)
     digitalWrite(13, LOW);
+#endif
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1540,6 +1588,7 @@ void statusLEDCheck() {
 /// bytes of data may be available.                   ///
 /////////////////////////////////////////////////////////
       
+#if !defined(ARDUINO_ARCH_ESP32)   // ESP32: commands come only from the WCB mesh (src/mesh/)
 void serialEvent() {
   while (Serial.available()) {                         // Loop through all incoming bytes
     char inChar = (char)Serial.read();                 // Receive each byte as a character        
@@ -1574,3 +1623,4 @@ void i2cEvent(int howMany)
   stringComplete = true;                                // Once done, set a flag so the main loop can do something about it. 
   statusLEDOn();
 }
+#endif
