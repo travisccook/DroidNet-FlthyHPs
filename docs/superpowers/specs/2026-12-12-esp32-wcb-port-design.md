@@ -183,6 +183,8 @@ without opening the dome.
 
 ### Transport: the WCB's own ESP-NOW relay OTA
 
+Decided 2026-12-12: the WCB firmware relay, over HoloLifter's Wi-Fi maintenance mode.
+
 - The board implements the **target side** of the WCB relay OTA protocol, byte-for-byte the same as the WCB:
   - packet types OTA_BEGIN 20, DATA 21, ACK 22, END 23, ABORT 24;
   - a 55-byte control struct and a 243-byte data struct carrying 192 firmware bytes each.
