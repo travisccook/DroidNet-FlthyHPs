@@ -839,6 +839,13 @@ void loop(){
   int commandLength;
 #if defined(ARDUINO_ARCH_ESP32)
   bool otaBusy = meshOtaService();                    // may block for seconds while BEGIN erases the slot
+  static bool otaWasBusy = false;
+  if (otaWasBusy && !otaBusy) {                       // a transfer ended without a reboot (abort, timeout, bad image)
+    meshDiscardBacklog();
+    stringComplete = false;
+    inputString = "";
+  }
+  otaWasBusy = otaBusy;
   if (meshService(inputString, !stringComplete && !otaBusy)) {   // every pass: also drives wcb.update()
     stringComplete = true;
     statusLEDOn();

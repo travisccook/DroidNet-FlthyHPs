@@ -41,5 +41,21 @@ class ReleaseManifestTest(unittest.TestCase):
             release_esp32.build_manifest(b"", "1.1.0-esp32", "abc1234")
 
 
+    def test_env_in_manifest_and_rollbacktest_marked(self):
+        m = release_esp32.build_manifest(b"x", "1.1.0-esp32", "abc1234")
+        self.assertEqual(m["env"], "FlthyHPs-qtpys3")
+        r = release_esp32.build_manifest(b"x", "1.1.0-esp32", "abc1234",
+                                         env="FlthyHPs-qtpys3-rollbacktest")
+        self.assertEqual(r["env"], "FlthyHPs-qtpys3-rollbacktest")
+        self.assertEqual(r["version"], "1.1.0-esp32-rollbacktest")
+        self.assertEqual(r["files"]["ota"]["file"], "flthyhps-qtpys3-rollbacktest.bin")
+
+    def test_build_path_follows_env(self):
+        self.assertTrue(release_esp32.build_bin_path("FlthyHPs-qtpys3-rollbacktest").endswith(
+            ".pio/build/FlthyHPs-qtpys3-rollbacktest/firmware.bin"))
+        with self.assertRaises(ValueError):
+            release_esp32.build_bin_path("FlthyHPs")   # the AVR env has no OTA image
+
+
 if __name__ == "__main__":
     unittest.main()

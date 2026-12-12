@@ -93,6 +93,14 @@ static void meshBegin() {
 // Call on EVERY loop() pass: wcb.update() drives heartbeats, channel sync and retries.
 // Takes one queued line into `out` only when canTake (the parser has finished the last one);
 // returns true when it did.
+// Throw away commands that arrived while an OTA transfer held the loop, so a failed or aborted update
+// isn't followed by a burst of stale moves. Returns how many were discarded.
+static uint8_t meshDiscardBacklog() {
+  uint8_t n = gMeshQueue.clear();
+  if (n) Serial.printf("[mesh] discarded %u command(s) received during the OTA transfer\n", (unsigned)n);
+  return n;
+}
+
 static bool meshService(String& out, bool canTake) {
   wcb.update();
   static uint16_t lastDropped = 0;

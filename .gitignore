@@ -21,3 +21,4 @@ src/idf_component.yml
 
 # ESP32 OTA release image: it has the mesh password compiled in
 release/esp32/
+__pycache__/

@@ -49,6 +49,16 @@ class LineQueue {
     return ok;
   }
 
+  // Discard everything queued; returns how many lines were dropped.
+  uint8_t clear() {
+    _lock.lock();
+    uint8_t n = _count;
+    _head = 0;
+    _count = 0;
+    _lock.unlock();
+    return n;
+  }
+
   uint16_t dropped() const { return _dropped; }
 
  private:

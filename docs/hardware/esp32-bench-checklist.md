@@ -43,8 +43,9 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
   version.
 - [ ] **12. Servos during OTA.** Watch the holos during step 11.
   Pass: the servos go limp at BEGIN and stay off until the reboot. No sequence runs mid-transfer.
-- [ ] **13. Rollback.** Build `pio run -e FlthyHPs-qtpys3-rollbacktest`, package it the same way, and push
-  it over the mesh (never by cable).
+- [ ] **13. Rollback.** Build `pio run -e FlthyHPs-qtpys3-rollbacktest`, package it with
+  `python3 tools/release_esp32.py --env FlthyHPs-qtpys3-rollbacktest` (its version ends `-rollbacktest`),
+  and push it over the mesh (never by cable).
   Pass: it boots with `[test] ROLLBACK TEST IMAGE`, and about 30 s later shows `rolling back`. The board
   then reboots into the previous version: `[ota] running <other slot>`, back on `?WDP,LIST`.
 - [ ] **14. BEGIN time.** Note the time from the Booster sending BEGIN to the BEGIN ACK; this is the slot

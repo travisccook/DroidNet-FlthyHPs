@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Package the ESP32 (QT Py ESP32-S3 #5700) build for a mesh OTA update through the SignalBooster.
 
-Run after `pio run -e FlthyHPs-qtpys3`. Writes release/esp32/flthyhps-qtpys3.bin and
-release/esp32/manifest.json (size, SHA-256, chip family, version) for the Booster's
+Run after `pio run -e FlthyHPs-qtpys3` (or `--env FlthyHPs-qtpys3-rollbacktest` for the bench rollback
+image). Writes release/esp32/<image>.bin and release/esp32/manifest.json (size, SHA-256, chip family, version) for the Booster's
 "Update a mesh node" feature to check before it sends anything.
 
 The .bin has this droid's mesh password compiled in (include/mesh_config.h). release/esp32/ is
 gitignored: never commit or share it.
 Copyright (c) 2026 Travis Cook. SPDX-License-Identifier: MIT
 """
+import argparse
 import hashlib
 import json
 import os
@@ -16,7 +17,8 @@ import re
 import subprocess
 import sys
 
-BIN_NAME = "flthyhps-qtpys3.bin"
+DEFAULT_ENV = "FlthyHPs-qtpys3"
+OTA_ENVS = ("FlthyHPs-qtpys3", "FlthyHPs-qtpys3-rollbacktest")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -27,13 +29,26 @@ def read_fw_version(mesh_intake_text):
     return m.group(1)
 
 
-def build_manifest(bin_bytes, version, commit):
+def build_bin_path(env):
+    if env not in OTA_ENVS:
+        raise ValueError(f"{env} is not an OTA env (one of: {', '.join(OTA_ENVS)})")
+    return os.path.join(ROOT, ".pio", "build", env, "firmware.bin")
+
+
+def bin_name(env):
+    return "flthyhps-qtpys3" + env[len(DEFAULT_ENV):].lower() + ".bin"
+
+
+def build_manifest(bin_bytes, version, commit, env=DEFAULT_ENV):
     if not bin_bytes:
         raise ValueError("firmware image is empty")
+    if env != DEFAULT_ENV:
+        version += env[len(DEFAULT_ENV):].lower()      # e.g. 1.1.0-esp32-rollbacktest: never mistaken for a release
     return {
         "node": "FlthyHPs",
         "version": version,
         "built_from_commit": commit,
+        "env": env,
         "board": "adafruit_qtpy_esp32s3_n4r2",
         "chip_family": 1,
         "tested_on_hardware": False,
@@ -46,7 +61,7 @@ def build_manifest(bin_bytes, version, commit):
         },
         "files": {
             "ota": {
-                "file": BIN_NAME,
+                "file": bin_name(env),
                 "size": len(bin_bytes),
                 "sha256": hashlib.sha256(bin_bytes).hexdigest(),
             }
@@ -60,9 +75,13 @@ def _git(*args):
 
 
 def main():
-    src = os.path.join(ROOT, ".pio", "build", "FlthyHPs-qtpys3", "firmware.bin")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--env", default=DEFAULT_ENV, choices=OTA_ENVS,
+                    help="PlatformIO env whose image to package (default %(default)s)")
+    env = ap.parse_args().env
+    src = build_bin_path(env)
     if not os.path.isfile(src):
-        sys.exit(f"no build at {src}: run `pio run -e FlthyHPs-qtpys3` first")
+        sys.exit(f"no build at {src}: run `pio run -e {env}` first")
     with open(src, "rb") as f:
         image = f.read()
     with open(os.path.join(ROOT, "src", "mesh", "mesh_intake.h")) as f:
@@ -72,12 +91,12 @@ def main():
         commit += "-dirty"
     out = os.path.join(ROOT, "release", "esp32")
     os.makedirs(out, exist_ok=True)
-    bin_path = os.path.join(out, BIN_NAME)
+    bin_path = os.path.join(out, bin_name(env))
     with open(bin_path, "wb") as f:
         f.write(image)
     man_path = os.path.join(out, "manifest.json")
     with open(man_path, "w") as f:
-        json.dump(build_manifest(image, version, commit), f, indent=2)
+        json.dump(build_manifest(image, version, commit, env), f, indent=2)
         f.write("\n")
     print(bin_path)
     print(man_path)

@@ -80,7 +80,17 @@ static void test_dropped_saturates() {
   CHECK(q.dropped() == 65535);
 }
 
+static void test_clear_discards_and_counts() {
+  Q q; char out[96]; uint8_t s = 0;
+  CHECK(q.clear() == 0);
+  q.push(1, "A"); q.push(2, "B"); q.push(3, "C");
+  CHECK(q.clear() == 3);
+  CHECK(!q.pop(out, &s));
+  CHECK(q.push(4, "D") && q.pop(out, &s) && strcmp(out, "D") == 0 && s == 4);   // usable after clear
+}
+
 int main() {
+  test_clear_discards_and_counts();
   test_fifo_order();
   test_empty_pop_false();
   test_full_drops_newest();
