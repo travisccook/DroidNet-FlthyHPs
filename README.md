@@ -216,7 +216,7 @@ bash test/host/run.sh   # host checks + the same cross-compile
 
 ### ESP32 build: Adafruit QT Py ESP32-S3 on the WCB mesh
 
-A second build, `FlthyHPs-qtpys3`, runs the same firmware on an Adafruit QT Py ESP32-S3. On that
+A second build, `FlthyHPs-qtpys3`, runs the same firmware on an Adafruit QT Py ESP32-S3, the #5700 version (4 MB flash, 2 MB PSRAM; a #5426 needs a different build). On that
 board, commands come **only** over the WCB ESP-NOW mesh (through Greg Hulette's
 [WCB_Client](https://github.com/greghulette/WCBClient) library), so no serial line has to run to the
 holoprojectors. The jewels and the PCA9685 servo board connect as before. Design:
@@ -233,8 +233,8 @@ pio device monitor -e FlthyHPs-qtpys3       # debug log: every mesh command prin
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
-error saying exactly that. The ESP32 image currently uses 97,688 B of RAM (29.8%) and 1,035,191 B of
-flash (49.4%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+error saying exactly that. The ESP32 image currently uses 97,776 B of RAM (29.8%) and 1,038,665 B of
+its 1,408 KB app slot (72.0%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 `platformio.ini` is in the tree and builds out of the box. Plain `pio run` builds the AVR image
 only; the ESP32 env is built by name, as above. (It did not used to be: the PlatformIO

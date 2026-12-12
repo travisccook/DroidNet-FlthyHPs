@@ -39,11 +39,16 @@ of writing). It lets any ESP32 join a WCB network as a full peer.
 
 ## Hardware
 
-### Board: Adafruit QT Py ESP32-S3, 8 MB flash, no PSRAM (Adafruit #5426)
+### Board: Adafruit QT Py ESP32-S3, 4 MB flash, 2 MB PSRAM (Adafruit #5700)
 
 - 21.6 × 17.8 mm. Same footprint and pinout as the Seeed XIAO.
-- Adafruit list price about $12.50. Stock varied by reseller when checked on 2026-12-12; confirm on
-  adafruit.com before ordering.
+- **Changed on 2026-12-12 from #5426** (8 MB flash, no PSRAM). Adafruit had only two #5426 left, and those go
+  to the front and rear PSIs so that both run the same firmware file. Nothing here needs the PSRAM.
+- Size, header pins and GPIO numbers are the same on both versions, so wiring doesn't change. Only the
+  PlatformIO `board` setting does. Don't flash a build for one version onto the other.
+- 4 MB is enough: the board's default partition table has two 1,408 KB app slots, and a bare WCB_Client test
+  build for the S3 was about 900 KB.
+- Adafruit showed 8 of #5700 in stock on 2026-12-12; confirm on adafruit.com before ordering.
 - Same size alternative: **Seeed XIAO ESP32-S3**. Larger alternative: a Feather-format ESP32-S3.
 - Keep all pin choices in one header file so changing boards means editing only that file.
 
@@ -61,7 +66,7 @@ narrower and noticeably shorter. Height is 5.7 mm before headers.
 
 ### Pin map (QT Py ESP32-S3)
 
-GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_nopsram/pins_arduino.h`.
+GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_n4r2/pins_arduino.h`.
 
 | Function | Pin label | GPIO | Was on Pro Mini |
 |---|---|---|---|
@@ -132,7 +137,7 @@ The ESP32 env:
 
 - New PlatformIO env `FlthyHPs-qtpys3`.
   - `platform = espressif32` on an Arduino-ESP32 3.x core (WCB_Client needs the 3.x core).
-  - `board = adafruit_qtpy_esp32s3_nopsram`.
+  - `board = adafruit_qtpy_esp32s3_n4r2`.
 - **Set `-DARDUINO_USB_CDC_ON_BOOT=1` explicitly.** The core's board definition has a menu default that
   differs from its build default. The RSeries S3 env was caught by exactly this: without the flag,
   `Serial` lands on UART0 and the board looks dead over USB.

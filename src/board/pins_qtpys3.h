@@ -1,7 +1,8 @@
-// Pin map for the Adafruit QT Py ESP32-S3 (8 MB flash, no PSRAM) build of the Flthy HPs fork.
+// Pin map for the Adafruit QT Py ESP32-S3 (Adafruit #5700: 4 MB flash, 2 MB PSRAM) build of the Flthy HPs fork.
 // Copyright (c) 2026 Travis Cook. SPDX-License-Identifier: MIT
 //
-// GPIO numbers are from the Arduino-ESP32 core's variants/adafruit_qtpy_esp32s3_nopsram/pins_arduino.h.
+// GPIO numbers are from the Arduino-ESP32 core's variants/adafruit_qtpy_esp32s3_n4r2/pins_arduino.h
+// (identical to the no-PSRAM #5426 for every pin used here; the two need different builds all the same).
 // Wiring diagram: docs/hardware/qtpy-esp32s3-pinout.html. None of these is a boot-strapping pin
 // (those are 0, 3, 45 and 46 on the S3). To move to another board, change only this file.
 //
