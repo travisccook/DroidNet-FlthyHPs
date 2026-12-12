@@ -29,6 +29,9 @@ echo "[3/7] OTA unit tests (ASan/UBSan)"
 clang++ -std=c++17 -Wall -Wextra -O0 -fsanitize=address,undefined -fno-sanitize-recover=all \
         test_ota_core.cpp -o /tmp/flthy_ota_core_test
 /tmp/flthy_ota_core_test
+clang++ -std=c++17 -Wall -Wextra -O0 -fsanitize=address,undefined -fno-sanitize-recover=all \
+        test_ota_validity.cpp -o /tmp/flthy_ota_validity_test
+/tmp/flthy_ota_validity_test
 
 echo "[4/7] ContractFlthy.h firmware type-check"
 clang++ -std=c++17 -Wall -Wextra compile_contract.cpp -o /tmp/flthy_fw_syntax
