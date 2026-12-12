@@ -37,7 +37,7 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #pragma pop_macro("VERSION")
 #include "line_queue.h"
 
-#define MESH_FW_VERSION "1.0.0-esp32"
+#define MESH_FW_VERSION "1.1.0-esp32"
 
 // Spinlock for the queue: push() runs on the Wi-Fi task, pop() on the loop task, possibly on the
 // other core.
@@ -69,6 +69,8 @@ static bool onMeshChannelMove(uint8_t channel) {
 static WCB_Client wcb(MESH_MAC_OCT2, MESH_MAC_OCT3, MESH_PASSWORD, MESH_WCB_QUANTITY,
                       MESH_DEVICE_ID, onWcbCommand);
 
+void meshOtaAttach();   // src/mesh/mesh_ota.h: registers the OTA raw-packet hook
+
 static void meshBegin() {
   Preferences prefs;
   prefs.begin("flthymesh", true);
@@ -77,6 +79,13 @@ static void meshBegin() {
   if (ch) wcb.setMeshChannel(ch);
   wcb.onChannelMove(onMeshChannelMove);
   wcb.setIdentity("FlthyHPs", MESH_FW_VERSION, "qtpys3", "hp.servo hp.led");
+  meshOtaAttach();                       // before begin(): OTA frames can arrive as soon as we join
+#if defined(FLTHY_ROLLBACK_TEST)
+  // Bench-only image (env FlthyHPs-qtpys3-rollbacktest): never joins the mesh, so after an OTA the
+  // validity gate must roll it back within 30 s.
+  Serial.println(F("[test] ROLLBACK TEST IMAGE: mesh deliberately not started"));
+  return;
+#endif
   if (!wcb.begin()) Serial.println(F("[mesh] begin failed"));
   else Serial.printf("[mesh] joined as device %u\n", (unsigned)MESH_DEVICE_ID);
 }

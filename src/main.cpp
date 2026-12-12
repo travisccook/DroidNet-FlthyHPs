@@ -718,6 +718,7 @@ bool statusLit = false;
 #include "contract/ContractFlthy.h"
 #if defined(ARDUINO_ARCH_ESP32)
 #include "mesh/mesh_intake.h"            // WCB mesh -> line queue -> inputString (ESP32 only)
+#include "mesh/mesh_ota.h"               // firmware updates over the mesh (WCB relay OTA)
 #endif
 
 
@@ -776,6 +777,7 @@ void setup() {
   #endif
 #if defined(ARDUINO_ARCH_ESP32)
   meshBegin();                             // join the WCB mesh: the only command source on this board
+  meshOtaBegin();                          // a freshly updated image must hear the mesh within 30 s
 #endif
   
   //////////////////////////////////////////////////////
@@ -836,9 +838,14 @@ void setup() {
 void loop(){
   int commandLength;
 #if defined(ARDUINO_ARCH_ESP32)
-  if (meshService(inputString, !stringComplete)) {   // every pass: also drives wcb.update()
+  bool otaBusy = meshOtaService();                    // may block for seconds while BEGIN erases the slot
+  if (meshService(inputString, !stringComplete && !otaBusy)) {   // every pass: also drives wcb.update()
     stringComplete = true;
     statusLEDOn();
+  }
+  if (otaBusy) {                                      // a transfer is live: servos off, nothing runs
+    if (OUTPUT_ENABLED_ON) digitalWrite(OUTPUT_ENABLED_PIN, HIGH);
+    return;
   }
 #endif
     

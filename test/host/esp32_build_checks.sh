@@ -27,5 +27,9 @@ forbid() {  # $1 = regex over `nm -C --defined-only` output, $2 = why
 }
 forbid ' i2cEvent\(int\)'      'i2cEvent() is defined: the I2C-slave command intake must not exist on ESP32'
 forbid ' serialEvent\(\)'      'serialEvent() is defined: USB serial is debug output only on ESP32'
-[ $fail -eq 0 ] && echo "ESP32 image checks OK (no I2C-slave or serial command intake)"
+require() {  # $1 = regex that must match, $2 = why
+  if ! grep -qE "$1" <<<"$SYMS"; then echo "FAIL: $2"; fail=1; fi
+}
+require ' verifyRollbackLater' 'verifyRollbackLater() not defined: the core would mark every OTA image valid at boot'
+[ $fail -eq 0 ] && echo "ESP32 image checks OK (no I2C-slave or serial command intake; OTA rollback gate present)"
 exit $fail
