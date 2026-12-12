@@ -1,0 +1,200 @@
+# Flthy HPs on an ESP32, controlled over the WCB mesh: design
+
+Date: 2026-12-12 · Status: draft, not started
+
+## Goal
+
+Replace the Arduino Pro Mini in the droid with a small ESP32-S3 board that takes commands **only from the WCB ESP-NOW
+mesh**, so no serial line has to run to the holoprojectors. It must drive the same three NeoPixel jewels and
+the same six servos through the **existing PCA9685 board and wiring**, and keep everything this fork
+adds today: the command language, the twitch system, and the DroidNet contract layer.
+
+## Non-goals
+
+- Joystick aim (the holo follows the SHADOW stick). It has its own spec,
+  `2026-12-12-holo-joystick-follow-design.md`, for later; this port only leaves room for it.
+- Commands over I2C (the existing address-0x19 slave mode) or over a wired serial line. USB serial stays
+  for debug and flashing only.
+- Driving servos straight from ESP32 pins. The PCA9685 stays.
+- Updating firmware over Wi-Fi. That would mean joining an access point, which conflicts with ESP-NOW;
+  WCB_Client's raw-packet hook leaves the door open for a mesh-based update later.
+- Any change to the WCB firmware.
+
+## Prior art and why we don't start from it
+
+Greg Hulette's `HP_Controller` (github.com/greghulette/Arduino-Code, `HP_Controller/`) is an ESP32 Flthy
+derivative. It keeps Flthy's command vocabulary but:
+
+- runs on Greg's own ETM ESP-NOW network (`ETM_Droid.h`: his own MAC table, password and packet layout), not
+  the WCB mesh;
+- replaces Flthy's LED and servo code with ReelTwo `HoloLights` and `ServoDispatchPCA9685`, so it has none
+  of this fork's contract layer, effects or fixes;
+- joins a Wi-Fi access point to do over-the-air updates.
+
+We use it as a reference for ESP32 wiring only. One field data point from Greg: he drives the jewels from
+3.3 V ESP32 pins with **no level shifter** and has no problems.
+
+The mesh side comes from Greg's **WCB_Client** library (github.com/greghulette/WCBClient, v1.20.0 at time
+of writing). It lets any ESP32 join a WCB network as a full peer.
+
+## Hardware
+
+### Board: Adafruit QT Py ESP32-S3, 8 MB flash, no PSRAM (Adafruit #5426)
+
+- 21.6 × 17.8 mm. Same footprint and pinout as the Seeed XIAO.
+- Adafruit list price about $12.50. Stock varied by reseller when checked on 2026-12-12; confirm on
+  adafruit.com before ordering.
+- Same size alternative: **Seeed XIAO ESP32-S3**. Larger alternative: a Feather-format ESP32-S3.
+- Keep all pin choices in one header file so changing boards means editing only that file.
+
+### Footprint compared with what it replaces
+
+| Board | Size (mm) | Area (mm²) |
+|---|---|---|
+| Arduino Pro Mini (**installed today**) | ~33 × 18 | ~595 |
+| Arduino Mega ADK (this fork's AVR build target) | 101.6 × 53.3 | ~5,400 |
+| QT Py ESP32-S3 | 21.7 × 17.8 | ~386, **about 65% of the Pro Mini** |
+| PCA9685 board (unchanged, stays) | 62.5 × 25.4 | ~1,590 |
+
+Against the Pro Mini that is actually installed, the QT Py is about two-thirds of the area: slightly
+narrower and noticeably shorter. Height is 5.7 mm before headers.
+
+### Pin map (QT Py ESP32-S3)
+
+GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_nopsram/pins_arduino.h`.
+
+| Function | Pin label | GPIO | Was on Pro Mini |
+|---|---|---|---|
+| I2C SDA → PCA9685 | SDA | 7 | A4 |
+| I2C SCL → PCA9685 | SCL | 6 | A5 |
+| Front jewel data | A0 | 18 | 2 |
+| Rear jewel data | A1 | 17 | 3 |
+| Top jewel data | A2 | 9 | 4 |
+| PCA9685 OE | A3 | 8 | 10 |
+| RC input (optional) | RX | 16 | 9 |
+| Spare | TX, MOSI, MISO, SCK | 5, 35, 37, 36 | — |
+| Status LED | onboard NeoPixel | 39 (power on 38) | 13 |
+
+- None of these pins is a boot-strapping pin on the S3 (the strapping pins are 0, 3, 45 and 46), so any
+  exposed pin is safe.
+- **I2C uses the header SDA/SCL pins (`Wire`), not the STEMMA QT connector.** On this board the STEMMA QT
+  plug is a separate bus (`Wire1`, GPIO 41/40). The vendored `Servos` library builds
+  `Adafruit_PWMServoDriver(addr)`, which always uses `Wire`. I couldn't confirm that the Adafruit PCA9685
+  board (#815) has a STEMMA QT port, so it needs four jumper wires anyway. To use STEMMA QT later, add a
+  `TwoWire*` parameter to `Servos` and select `Wire1`.
+
+### Electrical
+
+- **Jewel data: direct 3.3 V, no level shifter.** If a jewel flickers or shows wrong colors, the
+  fallback is one diode in the jewels' 5 V supply wire. It lowers their supply to about 4.3 V, so 3.3 V
+  data clears the input threshold. Use **one 1N4001 per jewel** (Adafruit #755, 10-pack): each jewel
+  draws at most about 420 mA at full white, well inside the 1N4001's 1 A rating. A single shared diode
+  would carry up to about 1.3 A and would need a 1N5400-class part.
+- **PCA9685 logic power (VCC) from the QT Py's 3V pin.** The board pulls I2C up to VCC, so VCC at 5 V
+  would put 5 V on the ESP32's pins. Servo power stays on the separate V+ terminal, as today.
+- **Board power.** Adafruit says that feeding the 5V pin from an outside supply needs a series diode,
+  anode to supply and cathode to the 5V pin. Two cleaner options to check on the bench:
+  - Use the BAT pads, which take 3–6 V and already have diode protection.
+  - Feed it through the USB-C port.
+
+  Whichever is used, check whether the board can stay powered by the droid while USB is plugged in for
+  debugging.
+- **Power budget.** The 3.3 V regulator gives 600 mA peak. Radio peaks plus PCA9685 logic leave plenty of
+  margin. Expect the board to run warm, because the radio stays on to receive mesh traffic. One
+  CircuitPython report measured about 140 mA and a hot regulator at idle. Make sure there is some airflow
+  around it.
+- **Mounting.** The QT Py has **no mounting holes**. Solder it to a small perfboard with screw holes, or
+  hold it in a printed clip. Don't rely on tape alone in a droid that moves.
+
+## Firmware
+
+### Build
+
+**Two builds are maintained from here on**, both from one `src/main.cpp` with `#if` on the target:
+
+| Env | Board | What it carries |
+|---|---|---|
+| `FlthyHPs-qtpys3` (new) | QT Py ESP32-S3 | Everything: native sequences, twitch, the full contract layer, WCB mesh intake, and later the joystick aim |
+| `FlthyHPs-promini` (replaces the Mega env) | Arduino Pro Mini (ATmega328P, the board installed today) | A **stripped-down** build that fits. Serial and I2C intake as today, no mesh |
+
+The current `FlthyHPs` env targets a Mega ADK that no droid here uses, so it's retired once the Pro Mini
+env builds. Nothing has ever been flashed from it.
+
+**What the Pro Mini build must fit:** 32 KB of flash, less the bootloader (2 KB with the stock Pro Mini
+bootloader, 0.5 KB with Optiboot), and 2 KB of SRAM. Today's build needs 32,826 B of flash and 2,332 B of
+SRAM, so it's over on both. Targets: flash under the usable limit with some margin, and static RAM low
+enough to leave at least about 500 B for the stack (the measured worst case is 386 B). What gets cut is
+decided by measuring what's large, not by guessing. The likely candidates are the contract effects the Pro
+Mini doesn't need and the 96-byte line buffer. Cuts are `#if`'d out on the Pro Mini only and never change
+behavior on the ESP32 build.
+
+The ESP32 env:
+
+- New PlatformIO env `FlthyHPs-qtpys3`.
+  - `platform = espressif32` on an Arduino-ESP32 3.x core (WCB_Client needs the 3.x core).
+  - `board = adafruit_qtpy_esp32s3_nopsram`.
+- **Set `-DARDUINO_USB_CDC_ON_BOOT=1` explicitly.** The core's board definition has a menu default that
+  differs from its build default. The RSeries S3 env was caught by exactly this: without the flag,
+  `Serial` lands on UART0 and the board looks dead over USB.
+- Dependencies: WCB_Client (pin a version), Adafruit NeoPixel, Adafruit PWM Servo Driver. The vendored
+  `lib/Servos` stays.
+- `#if` on the target in `main.cpp` keeps both envs building from one source file.
+
+### Command intake
+
+- `WCB_Client wcb(MAC_OCT2, MAC_OCT3, PASSWORD, WCB_QUANTITY, DEVICE_ID, onWcbCommand)` is set up in
+  `setup()`, and `wcb.update()` is called every pass through `loop()`.
+- **Threading.** WCB_Client calls the command callback from the **Wi-Fi receive task** (from
+  `_handleReceive`, which runs inside the ESP-NOW receive callback), not the loop task. The callback must
+  not touch `inputString`, a non-thread-safe `String`.
+  - `onWcbCommand` copies the line into a small fixed ring buffer of `INPUTBUFFERLEN` slots, guarded by a
+    spinlock, and returns.
+  - `loop()` takes one line at a time and feeds it to the existing parser through the same path
+    `serialEvent()` uses: fill `inputString`, set `stringComplete`. Everything after that is unchanged.
+- **Line length.** WCB mesh commands can be up to 200 bytes, and the fork's buffer is `INPUTBUFFERLEN`
+  (96). Keep the existing policy for lines that are too long: drop the trailing bytes and never wrap.
+- **Prefix handling.** Decide on the bench exactly what text reaches the callback when a WCB stored
+  command targets this board, for example whether a leading `;` or `:H` survives. Then strip only what is
+  needed.
+- **Removed on this target:** `Wire.begin(I2CADDRESS)` slave mode and `i2cEvent`. `Wire.begin()` runs as
+  master only. `serialEvent()` command input is off, but USB `Serial` keeps printing debug output.
+- **Network settings** (oct2, oct3, password, quantity, device ID) are compile-time defines in the first
+  version, read with `?WCBM`, `?WCBP` and `?WCBQ` from any WCB. Saving them in NVS can come later.
+- `wcb.setIdentity(...)` makes the board show up in `?WDP,LIST` and the config tool by name and firmware
+  version.
+
+### What doesn't change
+
+- Every native sequence, the twitch system, the contract layer (`src/contract/`), and the `Servos`/
+  PCA9685 movement path.
+- `PROGMEM`/`pgm_read_word` do nothing on ESP32, so they need no change.
+- The contract layer was already written to work with both 16-bit and 32-bit `int`, and is tested on the
+  host at 32-bit.
+
+## Checks
+
+- `test/host/run.sh` stays green. Add an ESP32 cross-compile stage next to the AVR one.
+- Host test for the ring buffer that carries commands from the receive task to the loop: fills,
+  overflows, drops long lines, preserves order.
+- Size guard on the Pro Mini env: the build fails if flash or static RAM goes over its target, and the
+  static stack check (`test/host/stack_report.py`) is re-run against the Pro Mini's 2 KB.
+- `test/host/run.sh` cross-compiles both envs.
+- Bench checklist, which needs hardware:
+  1. Boots, and USB serial output appears.
+  2. Joins the mesh and appears in `?WDP,LIST`.
+  3. `F0011`-style commands from a WCB run.
+  4. All three jewels light correctly on 3.3 V data.
+  5. Servos move through the PCA9685, and OE cuts them off after a move.
+  6. Contract-mode show runs.
+  7. The board survives a WCB channel move.
+
+## Open questions
+
+1. WCB firmware: is every WCB on 6.0 or later? WCB_Client needs that.
+2. Which slot does the board take: a number up to `wcb_quantity`, or special slot 20 (which needs
+   `?SPECIAL,ON` on the WCBs)?
+3. ~~Which controller is installed?~~ **Answered: an Arduino Pro Mini.** The QT Py is about 65% of
+   its area. Note that this fork's AVR build (about 32.5 KB, for the Mega ADK) does not fit the Pro Mini's
+   32 KB of flash, so the ESP32 env is the first build of this fork that targets the installed droid.
+4. Is RC input used? If not, drop it.
+5. Board power: BAT pads, USB-C, or 5V pin with a diode. Decide on the bench.
