@@ -605,7 +605,11 @@ boolean       OEFlag = false;
 // it loses its tail and the board plays a mangled cue. So it is 128, with room to spare.
 // reserve() in setup() and the flood guard in serialEvent() follow this define. A line longer
 // than the UART's RX ring is fine: serialEvent() takes the bytes as they arrive.
+#if defined(DN_PROMINI)
+#define INPUTBUFFERLEN 32    // Pro Mini: no contract lines (src/contract/contract_stub.h); native commands are short
+#else
 #define INPUTBUFFERLEN 128
+#endif
 #define MAXCOMMANDLENGTH 12
 char inputBuffer[INPUTBUFFERLEN];  
 String inputString = "";                       // a string to hold incoming data
@@ -664,6 +668,19 @@ boolean offcoloroverride[HPCOUNT] = {false,false,false};
 // frequency of being shown. Same is true for the OFF state.
 // This is done to give the HPLeds a more realistic light show.
 // 
+#if defined(DN_PROMINI)   // Pro Mini: the 400-byte table lives in flash, not in its 2 KB of SRAM
+const uint32_t basicColors[10][10] PROGMEM = {{     C_RED,  C_YELLOW,   C_GREEN,   C_CYAN,   C_BLUE, C_MAGENTA, C_PURPLE, C_WHITE, C_OFF, C_OFF},    // Random
+                                      {     C_RED,     C_RED,     C_RED,  C_WHITE, 0xFFA0A0,  0xFD5555, 0xFFD3D3,   C_OFF, C_OFF, C_OFF},    // Red
+                                      {  C_YELLOW,  C_YELLOW,  C_YELLOW,  C_WHITE, 0xFDFD43,  0xFFFF82, 0xFFFFBA,   C_OFF, C_OFF, C_OFF},    // Yellow
+                                      {   C_GREEN,   C_GREEN,   C_GREEN,  C_WHITE, 0x57FC57,  0x80FC80, 0xBDFFB1,   C_OFF, C_OFF, C_OFF},    // Green
+                                      {    C_CYAN,    C_CYAN,    C_CYAN,  C_WHITE, 0x38FFFF,  0x71FDFD, 0xA4FDFD,   C_OFF, C_OFF, C_OFF},    // Cyan
+                                      {    C_BLUE,    C_BLUE,    C_BLUE,  C_WHITE, 0xACACFF,  0x7676FF, 0x5A5AFF,   C_OFF, C_OFF, C_OFF},    // Blue
+                                      { C_MAGENTA, C_MAGENTA, C_MAGENTA,  C_WHITE, 0xFB3BFB,  0xFD75FD, 0xFD9EFD,   C_OFF, C_OFF, C_OFF},    // Megenta
+                                      {  C_ORANGE,  C_ORANGE,  C_ORANGE,  C_WHITE, 0xFB9B3A,  0xFFBE7D, 0xFCD2A7,   C_OFF, C_OFF, C_OFF},    // Orange
+                                      {  C_PURPLE,  C_PURPLE,  C_PURPLE,  C_WHITE, 0xA131A1,  0x9B449B, 0xBD5FBD,   C_OFF, C_OFF, C_OFF},    // Purple
+                                      {   C_WHITE,   C_WHITE,   C_WHITE,  C_WHITE, 0xB7B6B6,  0x858484, 0xA09F9F,   C_OFF, C_OFF, C_OFF}};
+#define BASIC_COLOR(c, i) ((uint32_t)pgm_read_dword(&basicColors[c][i]))
+#else
 const uint32_t basicColors[10][10] = {{     C_RED,  C_YELLOW,   C_GREEN,   C_CYAN,   C_BLUE, C_MAGENTA, C_PURPLE, C_WHITE, C_OFF, C_OFF},    // Random
                                       {     C_RED,     C_RED,     C_RED,  C_WHITE, 0xFFA0A0,  0xFD5555, 0xFFD3D3,   C_OFF, C_OFF, C_OFF},    // Red
                                       {  C_YELLOW,  C_YELLOW,  C_YELLOW,  C_WHITE, 0xFDFD43,  0xFFFF82, 0xFFFFBA,   C_OFF, C_OFF, C_OFF},    // Yellow
@@ -673,7 +690,9 @@ const uint32_t basicColors[10][10] = {{     C_RED,  C_YELLOW,   C_GREEN,   C_CYA
                                       { C_MAGENTA, C_MAGENTA, C_MAGENTA,  C_WHITE, 0xFB3BFB,  0xFD75FD, 0xFD9EFD,   C_OFF, C_OFF, C_OFF},    // Megenta
                                       {  C_ORANGE,  C_ORANGE,  C_ORANGE,  C_WHITE, 0xFB9B3A,  0xFFBE7D, 0xFCD2A7,   C_OFF, C_OFF, C_OFF},    // Orange
                                       {  C_PURPLE,  C_PURPLE,  C_PURPLE,  C_WHITE, 0xA131A1,  0x9B449B, 0xBD5FBD,   C_OFF, C_OFF, C_OFF},    // Purple
-                                      {   C_WHITE,   C_WHITE,   C_WHITE,  C_WHITE, 0xB7B6B6,  0x858484, 0xA09F9F,   C_OFF, C_OFF, C_OFF}};   // White
+                                      {   C_WHITE,   C_WHITE,   C_WHITE,  C_WHITE, 0xB7B6B6,  0x858484, 0xA09F9F,   C_OFF, C_OFF, C_OFF}};
+#define BASIC_COLOR(c, i) (basicColors[c][i])
+#endif   // White
 
 
 
@@ -710,7 +729,11 @@ DnStrip neoStrips[HPCOUNT];
 ///*****   / never moves a servo. See src/contract/*.          *****///
 //////////////////////////////////////////////////////////////////////
 static inline bool dnServoTwitchOverdue(byte hp) { return millis() > twitchHPTime[hp]; }   // DroidNet: a read-only view of the servo twitch timer for the contract layer, whose source may not name the servo path at all (test/host/run.sh stage 3)
+#if defined(DN_PROMINI)
+#include "contract/contract_stub.h"   // Pro Mini: no contract layer (2 KB of SRAM); each hook does what stock did
+#else
 #include "contract/ContractFlthy.h"
+#endif
 #if defined(ARDUINO_ARCH_ESP32)
 #include "mesh/mesh_intake.h"            // WCB mesh -> line queue -> inputString (ESP32 only)
 #include "mesh/mesh_ota.h"               // firmware updates over the mesh (WCB relay OTA)
@@ -1398,7 +1421,7 @@ void ledOFF(byte hp) {
 
       
 void ledColor(byte hp, int c) {
-  for(int i=0; i<NEO_JEWEL_LEDS; i++) {neoStrips[hp].setPixelColor(i,basicColors[c][0]);} 
+  for(int i=0; i<NEO_JEWEL_LEDS; i++) {neoStrips[hp].setPixelColor(i,BASIC_COLOR(c, 0));} 
   neoStrips[hp].show();
 }
 
@@ -1412,7 +1435,7 @@ void resetLEDtwitch(int hp) {
 //////////////////////////////////////////////////////////
 void colorProjectorLED(byte hp, int c) {
   if ((millis() - tCounter[hp]) > interval[hp]) {
-    for(int i=0; i<NEO_JEWEL_LEDS; i++) { neoStrips[hp].setPixelColor(i,basicColors[c][random(0,10)]); }
+    for(int i=0; i<NEO_JEWEL_LEDS; i++) { neoStrips[hp].setPixelColor(i,BASIC_COLOR(c, random(0,10))); }
     neoStrips[hp].show();
     tCounter[hp]=millis();
     interval[hp]=random(50,150);
@@ -1451,7 +1474,7 @@ void ShortCircuit(byte hp, int c) {
       } 
       else {
         for(int i=0; i<NEO_JEWEL_LEDS; i++)
-          neoStrips[hp].setPixelColor(i,basicColors[c][random(0,10)]);
+          neoStrips[hp].setPixelColor(i,BASIC_COLOR(c, random(0,10)));
         neoStrips[hp].show();
         SCflag[hp] = false;
         SCloop[hp]++; 
@@ -1474,7 +1497,7 @@ void cycle(byte hp, int c) {
     neoStrips[hp].setPixelColor(0, C_OFF);     // Center LED is always off
     if (Frame[hp] >= NEO_JEWEL_LEDS) {Frame[hp]=0;}
     for (int i = 1; i<NEO_JEWEL_LEDS; i++) { 
-      if (i == Frame[hp]) {neoStrips[hp].setPixelColor(i, basicColors[c][0]);}
+      if (i == Frame[hp]) {neoStrips[hp].setPixelColor(i, BASIC_COLOR(c, 0));}
       else {neoStrips[hp].setPixelColor(i, C_OFF);}                      
     }
     neoStrips[hp].show(); 

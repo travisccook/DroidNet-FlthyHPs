@@ -116,6 +116,7 @@ import subprocess
 import sys
 
 PARTS = {
+    "atmega328p": {"ram": 2048, "pc": 2},   # Arduino Pro Mini (env FlthyHPs-promini)
     "atmega32u4": {"ram": 2560, "pc": 2},
     "atmega2560": {"ram": 8192, "pc": 3},
 }

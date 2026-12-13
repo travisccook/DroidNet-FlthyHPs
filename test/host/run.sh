@@ -26,7 +26,8 @@
 #   6o. OTA session core unit tests (the ESP32 build's WCB relay OTA target; ASan/UBSan)
 #   6v. OTA validity gate unit tests (a new image keeps itself only if it hears the mesh)
 #   6r. tools/release_esp32.py unit tests (the OTA image + manifest)
-#   7.  REAL cross-compile for the ATmega2560 AND the ESP32-S3 (optional; needs PlatformIO)
+#   7.  REAL cross-compile for the ATmega2560, the ATmega328P (Pro Mini, size-guarded) AND the
+#       ESP32-S3 (optional; needs PlatformIO)
 #
 # How it runs (the same shape as the RSeries fork's runner):
 #   * Any C++17 compiler: clang++ if present, else g++ (override with CXX=...).
@@ -220,7 +221,8 @@ fi
 # line against the MOCK's INPUTBUFFERLEN; this pins the mock against the FIRMWARE's, so the
 # two cannot drift apart and quietly render that guard meaningless.
 # (src/main.cpp is CRLF — upstream's line endings, left alone — so strip the CR before comparing.)
-FW_BUF=$(grep -E '^#define[[:space:]]+INPUTBUFFERLEN[[:space:]]' ../../src/main.cpp | tr -d '\r' | awk '{print $3}')
+# The contract builds' define: the Pro Mini's (marked "Pro Mini", no contract lines) is not this budget.
+FW_BUF=$(grep -E '^#define[[:space:]]+INPUTBUFFERLEN[[:space:]]' ../../src/main.cpp | grep -v 'Pro Mini' | tr -d '\r' | awk '{print $3}')
 MOCK_BUF=$(grep -E '^#define[[:space:]]+INPUTBUFFERLEN[[:space:]]' mock_flthy.h | tr -d '\r' | awk '{print $3}')
 if [ "$FW_BUF" != "$MOCK_BUF" ]; then
   echo "FAIL: INPUTBUFFERLEN drifted — src/main.cpp says $FW_BUF, test/host/mock_flthy.h says $MOCK_BUF."
@@ -354,6 +356,11 @@ if [ -n "$PIO" ] && [ -x "$PIO" ]; then
   ( cd ../.. && "$PIO" run -e FlthyHPs_probe ) > "$OUT/probe.log" 2>&1 || { cat "$OUT/probe.log"; echo "FAIL: the bench build (FlthyHPs_probe, -DDN_LOOP_PROBE) does not build"; exit 1; }
   echo "the loop-pass probe build (FlthyHPs_probe) links too"
   echo "cross-compiles for the real MCU (ATmega2560 (Arduino Mega ADK)) OK"
+  # The Pro Mini build (ATmega328P, the board in the droid): stripped of the contract layer, and held
+  # to a margin under its 30 KB of flash and 2 KB of SRAM, with the static stack bound re-run for it.
+  ( cd ../.. && "$PIO" run -e FlthyHPs-promini ) > "$OUT/promini.log" 2>&1 || { cat "$OUT/promini.log"; echo "FAIL: the Pro Mini build (FlthyHPs-promini) does not build"; exit 1; }
+  ./promini_size_check.sh
+  echo "cross-compiles for the real MCU (ATmega328P, Arduino Pro Mini) OK"
   # The ESP32 image, with the placeholder mesh config (the real one is gitignored), then the symbol
   # checks on its object file: no I2C-slave or serial command intake, and the OTA rollback gate present.
   ( cd ../.. && PLATFORMIO_BUILD_FLAGS=-DMESH_USE_EXAMPLE_CONFIG "$PIO" run -e FlthyHPs-qtpys3 )

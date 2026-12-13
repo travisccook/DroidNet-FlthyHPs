@@ -22,7 +22,11 @@
 #endif
 
 #define WDP_FORK_TYPE     "Flthy HP Controller"                 // the WCB's shared device name
+#if defined(DN_PROMINI)
+#define WDP_FORK_CAPS     "hp.servo hp.led"   // the Pro Mini build has no contract layer (src/contract/contract_stub.h)
+#else
 #define WDP_FORK_CAPS     "droidnet.contract contract.1.4 hp.servo hp.led"   // space-separated tags; contract.<version>
+#endif
                                                                              // is spec section 12 (the line is 122 bytes at most)
 #define WDP_FORK_SEED_PIN 3   // A3: nothing in this sketch uses it (main.cpp seeds random() from it too)
 

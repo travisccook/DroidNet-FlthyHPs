@@ -434,8 +434,8 @@ bash test/host/run.sh
 # [6o] OTA session core unit tests (ESP32 build)  -> 58/58 checks (ASan/UBSan)
 # [6v] OTA validity gate unit tests (ESP32 build) -> 13/13 checks (ASan/UBSan)
 # [6r] tools/release_esp32.py unit tests
-# [7]  REAL cross-compile: ATmega2560 (firmware and the bench probe build) AND ESP32-S3 (firmware,
-#      its image checks, and the rollback-test image)
+# [7]  REAL cross-compile: ATmega2560 (firmware and the bench probe build), ATmega328P (the Pro Mini
+#      build, held to its size margin) AND ESP32-S3 (firmware, its image checks, and the rollback-test image)
 #                                                  <- needs PlatformIO; skipped (and reported) without it
 # ONLY="1 4" runs just those stages. The fuzz stages need a compiler that can link ASan/UBSan.
 ```
@@ -451,6 +451,28 @@ pio run -t upload       # flash it (add --upload-port /dev/cu.usbmodemXXXX)
 pio run -e FlthyHPs_probe   # bench build: adds "#lp n=<passes> max_us=<longest pass>" once a second on Serial
 bash test/host/run.sh   # host checks + the same cross-compile
 ```
+
+### Pro Mini build: the board in the droid today
+
+`pio run -e FlthyHPs-promini` builds for the Arduino Pro Mini (ATmega328P, 5 V / 16 MHz), the
+controller installed in the droid. It's a stripped-down build. The Pro Mini has 2 KB of SRAM, and the
+DroidNet contract layer's score buffer alone is 2,112 B. So this build has **no contract layer**:
+
+- **What it keeps:** Ryan's command set as it was, the native brightness command (`H<unit>B<level>`),
+  the WDP announce, and serial and I2C input.
+- **What it drops:** contract (`!`) lines, which are ignored, and functions 116–118, which draw nothing.
+- **How it announces itself:** caps `hp.servo hp.led`, without `droidnet.contract`, so the Booster
+  doesn't send it contract commands.
+
+Each contract hook is a no-op in `src/contract/contract_stub.h`. The board also keeps the stock 64-byte
+UART ring and a 32-byte line buffer, and holds Ryan's colour table in flash. Every cut is behind
+`DN_PROMINI`, and the Mega image stays byte-identical (`test/host/avr_identity.sh`).
+
+It uses 20,536 B of flash (of 30,720) and 1,273 B of static RAM (of 2,048). The static stack bound is
+146 B, against 775 B free. Stage 7 builds it and runs `test/host/promini_size_check.sh`, which fails
+above 28,672 B of flash or 1,536 B of RAM, or if the stack bound no longer fits. Ryan's pin numbers are
+the Pro Mini's. Flash it with an FTDI adapter: `pio run -e FlthyHPs-promini -t upload`. It has never
+been flashed.
 
 ### ESP32 build: Adafruit QT Py ESP32-S3 on the WCB mesh
 

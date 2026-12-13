@@ -125,6 +125,12 @@ GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_n
 The current `FlthyHPs` env targets a Mega ADK that no droid here uses, so it's retired once the Pro Mini
 env builds. Nothing has ever been flashed from it.
 
+**Status 2026-12-12:** `FlthyHPs-promini` builds and fits (20,536 B of flash, 1,273 B of static RAM,
+stack bound 146 B). Measured, the contract layer can't fit: its score buffer is 2,112 B, more than the
+part's SRAM. So the Pro Mini build has no contract layer (`src/contract/contract_stub.h`) and drops
+`droidnet.contract` from its WDP caps. The Mega env is **not retired yet**: its name is wired into CI,
+`firmware/build-image.sh`, run.sh stage 7 and `avr_identity.sh`, so retiring it is a separate change.
+
 **What the Pro Mini build must fit:** 32 KB of flash, less the bootloader (2 KB with the stock Pro Mini
 bootloader, 0.5 KB with Optiboot), and 2 KB of SRAM. Today's build needs 32,826 B of flash and 2,332 B of
 SRAM, so it's over on both. Targets: flash under the usable limit with some margin, and static RAM low
