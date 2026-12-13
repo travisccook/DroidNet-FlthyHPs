@@ -7,6 +7,10 @@ the bench with jewels and servos **not** installed in the dome. Wiring:
 Before you start: every WCB on firmware 6.0 or later, with ETM on and checksums on (`?ETM,CHKSM` on; WCB_Client
 checksums every command by default, and a mesh with checksums off drops them, with only a USB log line to show for it); `include/mesh_config.h` filled in from `?WCBM`,
 `?WCBP` and `?WCBQ`; the device ID is free (or 20 with `?SPECIAL,ON` on the WCBs).
+Power: if the droid's 5 V feeds the QT Py's 5V pin, put a diode in that wire: anode to the droid's 5 V,
+cathode to the 5V pin, as Adafruit's QT Py ESP32-S3 pinout page asks. Otherwise, with USB plugged in for
+the monitor, USB power reaches the droid's 5 V wiring. A 1N4001 from the 10-pack works (about 0.7 V
+drop, fine for the 3.3 V regulator); a Schottky such as a 1N5817 drops less.
 Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
 
 - [ ] **1. Boots and talks over USB.** Flash with `pio run -e FlthyHPs-qtpys3 -t upload`.
@@ -45,7 +49,8 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
 ### Updates over the mesh (needs the SignalBooster's "Update a mesh node" feature)
 
 - [ ] **11. OTA update.** Bump `MESH_FW_VERSION` in `src/mesh/mesh_intake.h`, build, run
-  `python3 tools/release_esp32.py`, and push `release/esp32/` from the Booster.
+  `python3 tools/release_esp32.py`, copy `release/esp32/` to the Booster, and there run
+  `python3 tools/mesh_ota_send.py --wcb <relay WCB port> --target <device ID> manifest.json`.
   Pass: the log shows `[ota] BEGIN … ok`, progress every 64 KB, `[ota] END: verified, rebooting`, then
   `[ota] new image: must hear the mesh…` and `[ota] new image marked valid`. `?WDP,LIST` shows the new
   version.
@@ -53,10 +58,11 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
   Pass: the servos go limp at BEGIN and stay off until the reboot. No sequence runs mid-transfer.
 - [ ] **13. Rollback.** Build `pio run -e FlthyHPs-qtpys3-rollbacktest`, package it with
   `python3 tools/release_esp32.py --env FlthyHPs-qtpys3-rollbacktest` (its version ends `-rollbacktest`),
-  and push it over the mesh (never by cable).
+  and send it with `tools/mesh_ota_send.py` as in step 11 (over the mesh, never by cable).
   Pass: it boots with `[test] ROLLBACK TEST IMAGE`, and about 30 s later shows `rolling back`. The board
   then reboots into the previous version: `[ota] running <other slot>`, back on `?WDP,LIST`.
 - [ ] **14. BEGIN time.** Note the time from the Booster sending BEGIN to the BEGIN ACK; this is the slot
-  erase, and it blocks the board. The Booster's BEGIN timeout must be longer than this.
+  erase, and it blocks the board. `mesh_ota_send.py` waits 20 s for it (`--begin-timeout`); it must be
+  longer than this.
 
 Record results (and the date) at the bottom of this file when done.

@@ -33,13 +33,23 @@ static CtrlPkt ctrl(uint8_t type, uint8_t target, uint8_t source, uint8_t family
   p.sessionId = session; p.imageSize = size;
   return p;
 }
+// The test image: a byte pattern with g_mark written at g_markAt (none when g_mark is null).
+// By default it holds this firmware's marker inside the first frame, as a real image does.
+static const char* g_mark = "DROIDNET-IMAGE:FlthyHPs:qtpys3";
+static uint32_t g_markAt = 100;
+static uint8_t imageByte(uint32_t off) {
+  if (g_mark && off >= g_markAt && off < g_markAt + strlen(g_mark)) return (uint8_t)g_mark[off - g_markAt];
+  return (uint8_t)off;
+}
+static void markerDefaults() { g_mark = "DROIDNET-IMAGE:FlthyHPs:qtpys3"; g_markAt = 100; }
+
 static DataPkt data(uint8_t target, uint8_t source, uint16_t session, uint32_t offset, uint16_t len,
                     const char* pw = "pw") {
   DataPkt p; memset(&p, 0, sizeof p);
   strncpy(p.structPassword, pw, sizeof p.structPassword - 1);
   p.packetType = PT_DATA; p.targetWCB = target; p.sourceWCB = source;
   p.sessionId = session; p.dataLen = len; p.fragOffset = offset;
-  for (int i = 0; i < DATA_PAYLOAD; i++) p.data[i] = (uint8_t)(offset + i);
+  for (int i = 0; i < DATA_PAYLOAD; i++) p.data[i] = imageByte(offset + i);
   return p;
 }
 template <class P> static Reply feed(Session<FakeFlash>& s, const P& p, uint32_t now = 0) {
@@ -269,6 +279,62 @@ static void test_abort_other_session_ignored() {
   CHECK(s.active() && s.written() == 192 && f.abortCalls == 0);
 }
 
+static void test_marker_constant() {
+  CHECK(strcmp(IMAGE_MARKER, "DROIDNET-IMAGE:FlthyHPs:qtpys3") == 0);
+}
+
+// END needs this firmware's marker in the image: the chip family alone would let another
+// DroidNet ESP32-S3 board's image in (a PSI's, sent to the wrong number).
+static void test_end_without_marker_refused() {
+  MAKE; g_mark = nullptr;
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 400));
+  write_all(s, 400);
+  Reply r = feed(s, ctrl(PT_END, 20, 3, 0, 7, 0));
+  CHECK(r.send && r.ack.status == ST_ERR && r.ack.ackedOffset == 0 && !r.reboot);
+  CHECK(f.endCalls == 0 && f.abortCalls == 1 && !s.active());
+  markerDefaults();
+}
+
+static void test_end_other_boards_marker_refused() {
+  MAKE; g_mark = "DROIDNET-IMAGE:PSI:qtpys3";
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 400));
+  write_all(s, 400);
+  Reply r = feed(s, ctrl(PT_END, 20, 3, 0, 7, 0));
+  CHECK(r.ack.status == ST_ERR && !r.reboot && f.endCalls == 0);
+  markerDefaults();
+}
+
+static void test_marker_split_across_frames() {
+  MAKE; g_markAt = 180;   // 12 bytes in the first frame, the rest in the second
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 400));
+  write_all(s, 400);
+  Reply r = feed(s, ctrl(PT_END, 20, 3, 0, 7, 0));
+  CHECK(r.ack.status == ST_OK && r.reboot && f.endCalls == 1);
+  markerDefaults();
+}
+
+static void test_marker_after_a_false_start() {
+  MAKE; g_mark = "DROIDNET-DROIDNET-IMAGE:FlthyHPs:qtpys3";   // a partial match, then the marker
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 400));
+  write_all(s, 400);
+  Reply r = feed(s, ctrl(PT_END, 20, 3, 0, 7, 0));
+  CHECK(r.ack.status == ST_OK && r.reboot);
+  markerDefaults();
+}
+
+static void test_marker_scan_restarts_with_begin() {
+  MAKE;
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 7, 400));
+  write_all(s, 192);                               // the marker has gone by in this session...
+  g_mark = nullptr;
+  feed(s, ctrl(PT_BEGIN, 20, 3, 1, 8, 400));       // ...and a new one supersedes it
+  for (uint32_t off = 0; off < 400; off += 192)
+    feed(s, data(20, 3, 8, off, (uint16_t)((400 - off) < 192 ? (400 - off) : 192)));
+  Reply r = feed(s, ctrl(PT_END, 20, 3, 0, 8, 0));
+  CHECK(r.ack.status == ST_ERR && !r.reboot && f.endCalls == 0);
+  markerDefaults();
+}
+
 static void test_frame_length_filter() {
   CHECK(isOtaFrameLength(55) && isOtaFrameLength(243));
   CHECK(!isOtaFrameLength(0) && !isOtaFrameLength(54) && !isOtaFrameLength(56));
@@ -280,6 +346,12 @@ int main() {
   test_end_mismatched_session_offset_zero();
   test_abort_other_session_ignored();
   test_frame_length_filter();
+  test_marker_constant();
+  test_end_without_marker_refused();
+  test_end_other_boards_marker_refused();
+  test_marker_split_across_frames();
+  test_marker_after_a_false_start();
+  test_marker_scan_restarts_with_begin();
   test_sizes();
   test_begin_ok();
   test_begin_wrong_family();

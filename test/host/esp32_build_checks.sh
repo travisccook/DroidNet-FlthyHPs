@@ -31,5 +31,11 @@ require() {  # $1 = regex that must match, $2 = why
   if ! grep -qE "$1" <<<"$SYMS"; then echo "FAIL: $2"; fail=1; fi
 }
 require ' verifyRollbackLater' 'verifyRollbackLater() not defined: the core would mark every OTA image valid at boot'
-[ $fail -eq 0 ] && echo "ESP32 image checks OK (no I2C-slave or serial command intake; OTA rollback gate present)"
+# The image marker must be in the linked image: the board's own receiver refuses an update
+# without it, so an image that lost it could be flashed by USB but never updated over the mesh.
+BIN="$(dirname "$OBJ")/../firmware.bin"
+if [ ! -f "$BIN" ] || ! grep -qa 'DROIDNET-IMAGE:FlthyHPs:qtpys3' "$BIN"; then
+  echo "FAIL: firmware.bin lacks DROIDNET-IMAGE:FlthyHPs:qtpys3 (src/ota/ota_core.h IMAGE_MARKER)"; fail=1
+fi
+[ $fail -eq 0 ] && echo "ESP32 image checks OK (no I2C-slave or serial command intake; OTA rollback gate and image marker present)"
 exit $fail

@@ -178,7 +178,7 @@ td:first-child{font-weight:800}
 <div class="notes">
   <div><h3>Jewels get their 5 V from the droid</h3><p>Only the data lines come from the QT Py. Feed each jewel's 5 V and ground from the droid's 5 V rail as today. Data is 3.3 V with no level shifter. If a jewel flickers, put one 1N4001 in that jewel's 5 V wire.</p></div>
   <div><h3>PCA9685 logic moves to 3.3 V</h3><p>Its VCC pin was on 5 V from the Pro Mini; it now comes from the QT Py's 3V pin. That keeps the I2C lines at 3.3 V, which the ESP32 needs. Servo power stays on the V+ terminal, unchanged.</p></div>
-  <div><h3>Powering the QT Py</h3><p>Three options, to settle on the bench: the BAT pads on the underside (3–6 V, diode already on board), the USB-C port, or the 5V pin with a series diode, as Adafruit's guide asks.</p></div>
+  <div><h3>Powering the QT Py</h3><p>Three options, to settle on the bench: the BAT pads on the underside (3–6 V, diode already on board), the USB-C port, or the 5V pin with a series diode, as Adafruit's guide asks: anode to the droid's 5 V, cathode to the 5V pin, so USB power can't reach the droid's 5 V wiring. A 1N4001 works; a Schottky (1N5817) drops less.</p></div>
   <div><h3>One shared ground</h3><p>The droid supply, the QT Py, the PCA9685 and all three jewels share one ground. The data lines don't work reliably without it.</p></div>
   <div><h3>I2C uses the header pins</h3><p>The STEMMA QT plug on this board is a second, separate I2C bus. The servo library uses the first one, on the SDA and SCL pins, so it needs four jumper wires and no code change.</p></div>
   <div><h3>Mounting</h3><p>The board has no mounting holes. Solder it to a small piece of perfboard with screw holes, or hold it in a printed clip.</p></div>

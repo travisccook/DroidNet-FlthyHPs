@@ -61,6 +61,38 @@ struct Reply {
   bool    reboot;   // END verified and the boot slot switched: restart after the ACK has gone
 };
 
+// This firmware's marker. END accepts only an image that holds it: the chip family alone would
+// let another DroidNet ESP32-S3 board's image in (a PSI Pro's holds DROIDNET-IMAGE:PSI:qtpys3).
+// The scanner reads it, so it is linked into every OTA build, and so into every image this
+// firmware sends out; tools/release_esp32.py and esp32_build_checks.sh check that it is there.
+__attribute__((used)) static const char IMAGE_MARKER[] = "DROIDNET-IMAGE:FlthyHPs:qtpys3";
+constexpr uint8_t IMAGE_MARKER_LEN = sizeof IMAGE_MARKER - 1;
+
+// Finds IMAGE_MARKER in an image that arrives in pieces (Knuth-Morris-Pratt, without a table:
+// the marker is short, and fallback is computed when a byte breaks a partial match).
+class MarkerScan {
+ public:
+  void reset() { _n = 0; _found = false; }
+  bool found() const { return _found; }
+  void feed(const uint8_t* p, uint16_t len) {
+    for (uint16_t i = 0; i < len && !_found; i++) {
+      while (_n && p[i] != (uint8_t)IMAGE_MARKER[_n]) _n = fallback(_n);
+      if (p[i] == (uint8_t)IMAGE_MARKER[_n]) _n++;
+      _found = _n == IMAGE_MARKER_LEN;
+    }
+  }
+
+ private:
+  // The longest proper prefix of IMAGE_MARKER[0..n) that is also its suffix.
+  static uint8_t fallback(uint8_t n) {
+    for (uint8_t k = n - 1; k; k--)
+      if (memcmp(IMAGE_MARKER, IMAGE_MARKER + n - k, k) == 0) return k;
+    return 0;
+  }
+  uint8_t _n = 0;
+  bool _found = false;
+};
+
 // Flash: uint32_t slotSize(); bool begin(uint32_t); bool write(const uint8_t*, uint16_t);
 //        bool end() (verify + set boot partition); void abort().
 template <class Flash>
@@ -153,6 +185,7 @@ class Session {
     if (slot == 0 || size == 0 || size > slot) return false;
     if (!_flash.begin(size)) return false;         // erases the inactive slot
     _active = true; _session = session; _size = size; _written = 0; _lastMs = nowMs;
+    _marker.reset();
     return true;
   }
 
@@ -163,12 +196,13 @@ class Session {
     uint16_t n = p.dataLen > DATA_PAYLOAD ? DATA_PAYLOAD : p.dataLen;
     if (_written + n > _size) { teardown(); return; }
     if (!_flash.write(p.data, n)) { teardown(); return; }
+    _marker.feed(p.data, n);
     _written += n;
   }
 
   bool end(uint16_t session) {
     if (!_active || session != _session) return false;
-    if (_written != _size) { teardown(); return false; }
+    if (_written != _size || !_marker.found()) { teardown(); return false; }   // whole, and ours
     _active = false;                               // the handle is consumed by end(), never aborted
     _session = 0; _size = 0; _written = 0;
     return _flash.end();
@@ -180,6 +214,7 @@ class Session {
   bool     _active  = false;
   uint16_t _session = 0;
   uint32_t _size = 0, _written = 0, _lastMs = 0;
+  MarkerScan _marker;
 };
 
 }  // namespace flthyota

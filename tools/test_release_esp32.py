@@ -62,6 +62,17 @@ class ReleaseManifestTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             release_esp32.check_version_in_image(b"..1.0.0-esp32..", "1.1.0-esp32")
 
+    def test_marker_in_manifest_matches_the_firmware(self):
+        m = release_esp32.build_manifest(b"x", "1.1.0-esp32", "abc1234")
+        self.assertEqual(m["image_marker"], "DROIDNET-IMAGE:FlthyHPs:qtpys3")
+        with open(os.path.join(release_esp32.ROOT, "src", "ota", "ota_core.h")) as f:
+            self.assertIn('IMAGE_MARKER[] = "%s"' % m["image_marker"], f.read())
+
+    def test_marker_must_be_in_image(self):
+        release_esp32.check_marker_in_image(b"..DROIDNET-IMAGE:FlthyHPs:qtpys3\x00..")
+        with self.assertRaises(ValueError):
+            release_esp32.check_marker_in_image(b"..DROIDNET-IMAGE:PSI:qtpys3..")
+
     def test_stale_build_detected(self):
         self.assertEqual(release_esp32.newer_sources(100.0, {"a.cpp": 90.0, "b.h": 99.9}), [])
         self.assertEqual(release_esp32.newer_sources(100.0, {"a.cpp": 90.0, "b.h": 101.0}), ["b.h"])

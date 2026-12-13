@@ -90,7 +90,7 @@ non-latching render primitive a no-op). Verified here:
 - `test/host/test_line_queue.cpp` — 55 checks on the queue that carries mesh commands into the
   parser on the ESP32 build (order, overflow, truncation, line breaks, clearing after an OTA), under
   ASan/UBSan, and across two threads with a real lock under ThreadSanitizer; `test/host/test_ota_core.cpp`
-  and `test_ota_validity.cpp` — 51 and 13 checks of the ESP32
+  and `test_ota_validity.cpp` — 58 and 13 checks of the ESP32
   build's mesh OTA target (the WCB relay protocol, ported from NaviCore) and its 30 s rollback rule.
 - `bash test/host/run.sh` now finishes by cross-compiling the firmware for real, for both the
   ATmega2560 and the ESP32-S3, and checks the ESP32 image has no I2C-slave or serial command intake
@@ -431,7 +431,7 @@ bash test/host/run.sh
 # [6q] mesh line queue unit tests (ESP32 build)   -> 55/55 checks (ASan/UBSan)
 # [6t] the same queue across two threads           -> 200,000 lines, real lock (ThreadSanitizer)
 # [6f] mesh settings fingerprint unit tests      -> 8/8 checks (ASan/UBSan)
-# [6o] OTA session core unit tests (ESP32 build)  -> 51/51 checks (ASan/UBSan)
+# [6o] OTA session core unit tests (ESP32 build)  -> 58/58 checks (ASan/UBSan)
 # [6v] OTA validity gate unit tests (ESP32 build) -> 13/13 checks (ASan/UBSan)
 # [6r] tools/release_esp32.py unit tests
 # [7]  REAL cross-compile: ATmega2560 (firmware and the bench probe build) AND ESP32-S3 (firmware,
@@ -481,14 +481,20 @@ error saying exactly that. The ESP32 image currently uses 97,776 B of RAM (29.8%
 its 1,920 KB app slot (53.1%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 **Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB
-mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, driven from the
-SignalBooster's "Update a mesh node" feature (Booster-side work, not built yet; it is not part of the WCB
-Wizard). To make an update:
+mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, sent from the
+Booster by `tools/mesh_ota_send.py` in the DroidNetSignalBooster repo. That one sender serves every
+DroidNet ESP32 fork. It goes through the Booster's API, never the WCB Wizard. To make an update:
 
 ```bash
 pio run -e FlthyHPs-qtpys3
 python3 tools/release_esp32.py     # writes release/esp32/flthyhps-qtpys3.bin + manifest.json
+scp release/esp32/* pi@<booster>:ota/  # then, on the Booster:
+python3 tools/mesh_ota_send.py --wcb /dev/ttyUSB0 --target <board's WCB number> ~/ota/manifest.json
 ```
+
+The board accepts only a whole, verified image that holds its marker, `DROIDNET-IMAGE:FlthyHPs:qtpys3`.
+That stops another DroidNet ESP32-S3 board's image, such as a PSI Pro's sent to the wrong number. The
+release script and the sender both check for the marker before anything is sent.
 
 The `.bin` has this droid's mesh password compiled in, so `release/esp32/` is gitignored: never commit
 or share it. During a transfer the servos are off and no commands run. **Keep a WCB switched on and in

@@ -29,6 +29,16 @@ def read_fw_version(mesh_intake_text):
     return m.group(1)
 
 
+IMAGE_MARKER = "DROIDNET-IMAGE:FlthyHPs:qtpys3"   # IMAGE_MARKER in src/ota/ota_core.h
+
+
+def check_marker_in_image(image):
+    """The board refuses an image without its marker at END; refuse it here, before sending."""
+    if IMAGE_MARKER.encode() not in image:
+        raise ValueError(f"the image does not contain {IMAGE_MARKER}: it is not a FlthyHPs ESP32 "
+                         "build (or predates the marker). Rebuild it, then run this again.")
+
+
 def check_version_in_image(image, version):
     """The image must carry the version the manifest will claim (it announces it on the mesh)."""
     if version.encode() not in image:
@@ -74,6 +84,7 @@ def build_manifest(bin_bytes, version, commit, env=DEFAULT_ENV):
         "env": env,
         "board": "adafruit_qtpy_esp32s3_n4r2",
         "chip_family": 1,
+        "image_marker": IMAGE_MARKER,
         "tested_on_hardware": False,
         "ota_requires": "a WCB switched on and in range (the new image must hear the mesh within "
                         "30 s of booting, or it rolls back)",
@@ -111,6 +122,7 @@ def main():
         version = read_fw_version(f.read())
     try:
         check_version_in_image(image, version)
+        check_marker_in_image(image)
     except ValueError as e:
         sys.exit(str(e))
     newer = newer_sources(os.path.getmtime(src), _source_mtimes())
