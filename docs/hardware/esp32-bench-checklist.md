@@ -48,12 +48,13 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
 
 ### Updates over the mesh (needs the SignalBooster's "Update a mesh node" feature)
 
-- [ ] **11. OTA update.** Bump `MESH_FW_VERSION` in `src/mesh/mesh_intake.h`, build, run
+- [ ] **11. OTA update.** Commit any change (the version is `MESH_FW_BASE` plus the commit, e.g.
+  `1.1.0-esp32-c1d025e`, so a new commit is a new version), build, run
   `python3 tools/release_esp32.py`, copy `release/esp32/` to the Booster, and there run
   `python3 tools/mesh_ota_send.py --wcb <relay WCB port> --target <device ID> manifest.json`.
   Pass: the log shows `[ota] BEGIN … ok`, progress every 64 KB, `[ota] END: verified, rebooting`, then
   `[ota] new image: must hear the mesh…` and `[ota] new image marked valid`. `?WDP,LIST` shows the new
-  version.
+  version, with the new commit.
 - [ ] **12. Servos during OTA.** Watch the holos during step 11.
   Pass: the servos go limp at BEGIN and stay off until the reboot. No sequence runs mid-transfer.
 - [ ] **13. Rollback.** Build `pio run -e FlthyHPs-qtpys3-rollbacktest`, package it with

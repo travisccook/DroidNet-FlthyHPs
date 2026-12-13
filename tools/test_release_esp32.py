@@ -30,11 +30,28 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertIs(m["tested_on_hardware"], False)
         self.assertIn("30 s", m["ota_requires"])
 
-    def test_read_fw_version(self):
+    def test_read_fw_base(self):
         self.assertEqual(
-            release_esp32.read_fw_version('#define MESH_FW_VERSION "1.1.0-esp32"\n'), "1.1.0-esp32")
+            release_esp32.read_fw_base('#define MESH_FW_BASE "1.1.0-esp32"\n'), "1.1.0-esp32")
         with self.assertRaises(ValueError):
-            release_esp32.read_fw_version("// nothing here\n")
+            release_esp32.read_fw_base("// nothing here\n")
+
+    def test_full_version_carries_the_commit(self):
+        # The board announces MESH_FW_BASE "-" WDP_FW (scripts/wdp_fw.py), so two builds
+        # never share a version and a version check after an update means something.
+        self.assertEqual(release_esp32.full_version("1.1.0-esp32", "c1d025e"), "1.1.0-esp32-c1d025e")
+        self.assertEqual(release_esp32.full_version("1.1.0-esp32", "c1d025e-dirty"),
+                         "1.1.0-esp32-c1d025e-dirty")
+
+    def test_full_version_fits_the_wdp_fw_field(self):
+        with self.assertRaises(ValueError):                 # WCB_Client keeps 27 characters
+            release_esp32.full_version("1.1.0-esp32-long-base", "c1d025e-dirty")
+
+    def test_source_defines_the_version_from_the_stamp(self):
+        with open(os.path.join(release_esp32.ROOT, "src", "mesh", "mesh_intake.h")) as f:
+            text = f.read()
+        self.assertIn('#define MESH_FW_VERSION MESH_FW_BASE "-" WDP_FW', text)
+        release_esp32.read_fw_base(text)
 
     def test_refuses_empty_bin(self):
         with self.assertRaises(ValueError):

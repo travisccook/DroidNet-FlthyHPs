@@ -38,7 +38,16 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #include "line_queue.h"
 #include "mesh_fingerprint.h"
 
-#define MESH_FW_VERSION "1.1.0-esp32"
+// The version the board announces (?WDP,LIST) and the release manifest carries: the base, then
+// the commit it was built from, as scripts/wdp_fw.py stamps it (plus "-dirty" for an uncommitted
+// tree), e.g. 1.1.0-esp32-c1d025e. Two builds never share one, so checking the version after an
+// update says whether it took. Bump the base for a release worth naming. WCB_Client keeps 27
+// characters of it; tools/release_esp32.py refuses a longer one.
+#define MESH_FW_BASE "1.1.0-esp32"
+#ifndef WDP_FW
+#define WDP_FW "unknown"
+#endif
+#define MESH_FW_VERSION MESH_FW_BASE "-" WDP_FW
 
 // Spinlock for the queue: push() runs on the Wi-Fi task, pop() on the loop task, possibly on the
 // other core.

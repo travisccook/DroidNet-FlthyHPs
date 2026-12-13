@@ -22,11 +22,23 @@ OTA_ENVS = ("FlthyHPs-qtpys3", "FlthyHPs-qtpys3-rollbacktest")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def read_fw_version(mesh_intake_text):
-    m = re.search(r'#define\s+MESH_FW_VERSION\s+"([^"]+)"', mesh_intake_text)
+FW_FIELD_MAX = 27   # WCB_Client's WDP fw field: char fw[28]
+
+
+def read_fw_base(mesh_intake_text):
+    m = re.search(r'#define\s+MESH_FW_BASE\s+"([^"]+)"', mesh_intake_text)
     if not m:
-        raise ValueError("MESH_FW_VERSION not found in src/mesh/mesh_intake.h")
+        raise ValueError("MESH_FW_BASE not found in src/mesh/mesh_intake.h")
     return m.group(1)
+
+
+def full_version(base, commit):
+    """What the board announces: MESH_FW_BASE "-" WDP_FW (src/mesh/mesh_intake.h)."""
+    version = f"{base}-{commit}"
+    if len(version) > FW_FIELD_MAX:
+        raise ValueError(f"version {version} is {len(version)} characters; the mesh keeps "
+                         f"{FW_FIELD_MAX}. Shorten MESH_FW_BASE.")
+    return version
 
 
 IMAGE_MARKER = "DROIDNET-IMAGE:FlthyHPs:qtpys3"   # IMAGE_MARKER in src/ota/ota_core.h
@@ -119,8 +131,12 @@ def main():
     with open(src, "rb") as f:
         image = f.read()
     with open(os.path.join(ROOT, "src", "mesh", "mesh_intake.h")) as f:
-        version = read_fw_version(f.read())
+        base = read_fw_base(f.read())
+    commit = _git("rev-parse", "--short=7", "HEAD")   # as scripts/wdp_fw.py stamps the build
+    if _git("status", "--porcelain"):
+        commit += "-dirty"
     try:
+        version = full_version(base, commit)
         check_version_in_image(image, version)
         check_marker_in_image(image)
     except ValueError as e:
@@ -129,9 +145,6 @@ def main():
     if newer:
         print(f"WARNING: {len(newer)} source file(s) changed after this image was built "
               f"(e.g. {newer[0]}). Rebuild with `pio run -e {env}` unless that is intended.")
-    commit = _git("rev-parse", "--short", "HEAD")
-    if _git("status", "--porcelain"):
-        commit += "-dirty"
     out = os.path.join(ROOT, "release", "esp32")
     os.makedirs(out, exist_ok=True)
     bin_path = os.path.join(out, bin_name(env))
