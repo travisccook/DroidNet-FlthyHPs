@@ -1,13 +1,22 @@
 # DroidNet-FlthyHPs
 
-Part of [DroidNet](https://github.com/travisccook/DroidNetSignalBooster-releases), the Signal Booster for droids. This is one of its board firmwares.
+Holoprojector firmware for droids that run the
+[DroidNet Signal Booster](https://github.com/travisccook/DroidNetSignalBooster-releases). It is part of DroidNet, a
+collection of droid-building projects that includes the Signal Booster (the Raspberry Pi tool) and this and other
+board firmwares.
 
-A small, additive fork of **FlthyHPs — the Holoprojector Control System by Ryan Sondgeroth
-(FlthyMcNsty)**.
+> **Made for the DroidNet Signal Booster. Not intended for standalone use.** What this fork adds is set up and driven
+> from the Signal Booster, other DroidNet boards and the droid's WCB mesh. If you don't use the Signal Booster, use
+> Ryan's original [FlthyHPs](https://github.com/ryan-sondgeroth/FlthyHPs) instead.
 
-Nearly everything in this repository is Ryan's work. What we added is one extra command prefix
-and a rendering layer behind it, so an external music-analysis tool can drive the holoprojector
-LEDs in time with a song. His firmware still does everything it did before, unchanged.
+It is a fork of **FlthyHPs, the Holoprojector Control System by Ryan Sondgeroth (FlthyMcNsty)**. The holoprojector
+system itself is Ryan's work, and his commands still work as they did. On top of it we added:
+
+- **Music-synced lighting:** the holoprojector LEDs follow a song in time.
+- **Joystick holo aim:** hold L1 on the dome controller and its stick steers the front holo (with
+  [DroidNet-SHADOW-C2B5](https://github.com/travisccook/DroidNet-SHADOW-C2B5)).
+- **Saved servo calibration:** set each holo's nine positions from the Signal Booster's **Flthy** tab, without a reflash.
+- **An ESP32 build** that joins the WCB mesh and takes its updates over it.
 
 Original project: <https://github.com/ryan-sondgeroth/FlthyHPs>. Go there first. Star it,
 read the manual, and support the author.
@@ -51,7 +60,14 @@ copyright (c) 2013, GPL-3.0-or-later.
 
 ## Status
 
-**Work in progress.** This DroidNet build is provided as is, without warranty of any kind. Use it at your own risk. It has never been flashed to a board; see [`firmware/README.md`](firmware/README.md). The prebuilt image there was built from commit `9d28c52`, before contract v1.3: no image has been built from the code described on this page. To go back, flash the upstream firmware (Ryan's original firmware, linked at the top of this page).
+**Work in progress.** This DroidNet build is provided as is, without warranty of any kind. Use it at your own risk. To
+go back, flash the upstream firmware (Ryan's original, linked at the top of this page).
+
+| Build | Run on a board? |
+| --- | --- |
+| ESP32 (QT Py ESP32-S3) | **Yes.** In a droid since 2026-12-18: on the mesh, updated over the mesh, the front holo calibrated from the Flthy tab and aimed with the joystick. Not yet confirmed there: music-synced shows, saved positions after a power-off, the rear and top servos, and the fix that keeps the servos powered during calibration. |
+| Mega (ATmega2560) | **No.** Built and host-tested only. The prebuilt image in [`firmware/`](firmware/README.md) is from commit `9d28c52`, before contract v1.3, holo aim and saved calibration. |
+| Pro Mini | **No.** Built and host-tested only. It has no contract layer and no saved calibration. |
 
 **Testing.** It cross-compiles for the real microcontroller. `pio run` builds a complete
 firmware image with the real avr-gcc for the real ATmega2560, and the real linker signs off on it.
@@ -127,7 +143,7 @@ Five things:
 4. **holo aim**, two native servo commands that make a holoprojector follow a joystick (see
    [Holo aim: a holo follows a joystick](#holo-aim-a-holo-follows-a-joystick) below);
 5. **saved servo calibration**: the nine positions of each holoprojector are kept on the board and set
-   by commands, so a holo is calibrated from DroidNet's Flthy tab without a reflash (see
+   by commands, so a holo is calibrated from the DroidNet Signal Booster's Flthy tab without a reflash (see
    [Saved servo calibration](#saved-servo-calibration) below).
 
 The wire grammar is a single new command prefix:
@@ -341,13 +357,13 @@ DroidNet-SHADOW-C2B5 sends them while L1 is held on the dome controller.
   form above. Another servo command sent mid-aim takes the holo.
 - Not available with Basic Positioning (`ENABLEBASICHP`). Works on every build, the Pro Mini included.
 - Design: [docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md](docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md).
-  Host-tested and simulated; not run on a board.
+  First used on a droid on 2026-12-18 (ESP32 build). The Mega and Pro Mini builds have not been run on a board.
 
 ### Saved servo calibration
 
 The nine servo position pairs of each holoprojector used to live only in the `HPpos` table in
 `src/main.cpp`. On the Mega and ESP32 builds the board now keeps them (EEPROM on the Mega, NVS on the
-ESP32) and takes commands that set them, so DroidNet's **Flthy** tab can move a holo while you watch
+ESP32) and takes commands that set them, so the DroidNet Signal Booster's **Flthy** tab can move a holo while you watch
 and save each position. `HPpos` is what a board with nothing saved uses.
 
 `<u>` is `F`, `R` or `T`; pulses are four digits, 500 to 2500 microseconds.
@@ -367,7 +383,7 @@ and save each position. `HPpos` is what a board with nothing saved uses.
   runs on `HPpos`.
 - Not on the Pro Mini build (no RAM for the table) and not with Basic Positioning.
 - Design: [docs/superpowers/specs/2026-12-18-saved-calibration-design.md](docs/superpowers/specs/2026-12-18-saved-calibration-design.md).
-  Host-tested and simulated; not run on a board.
+  First used on a droid on 2026-12-18 (ESP32 build). The Mega build has not been run on a board.
 
 ### WDP device announce
 
@@ -610,7 +626,7 @@ Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC oc
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
 error saying exactly that. The ESP32 image currently uses 101,352 B of RAM (30.9%) and 1,058,029 B of
-its 1,920 KB app slot (53.8%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+its 1,920 KB app slot (53.8%). For a first install, work through `docs/hardware/esp32-bench-checklist.md`.
 
 On the mesh the board announces itself as `FlthyHPs` with the same caps as the wired Mega build
 (`droidnet.contract contract.1.4 hp.servo hp.led`), so the Booster sends it contract shows. A

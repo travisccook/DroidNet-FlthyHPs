@@ -1,7 +1,7 @@
 # DroidNet fork notes — FlthyHPs
 
 Working notes for the fork itself. The user-facing documentation, attribution, and the
-"never run on hardware" warning are in [README.md](README.md) — read that first.
+test status of each build are in [README.md](README.md) — read that first.
 
 This is an **additive** fork of FlthyHPs by Ryan Sondgeroth
 (<https://github.com/ryan-sondgeroth/FlthyHPs>). His firmware is the repository; our layer
@@ -166,10 +166,10 @@ and it is outside the contract layer.
   `ver=1.4,rel=2` and the WDP caps `contract.1.4`. Build: 46,910 B of flash, 4,720 B of SRAM, 3,003 B of stack
   headroom. Simulation: 123 scenarios pass and the two of `xfail.txt` fail as expected. Host-tested, simulated and
   cross-compiled; not run on a board. Its bench list is "Bench list for release 2" below.
-- **Hardware verification: NONE.** This has never been flashed to a board. Not once. Nothing
-  about flash fit, loop stability, LED timing, or how any of it actually looks has been
-  confirmed on real hardware. Bench-compile and bench-test before this goes anywhere near a
-  droid.
+- **Hardware verification: the ESP32 build only, and not all of it.** Since 2026-12-18 it runs in a droid on the
+  WCB mesh: an update over the mesh, front holo calibration and holo aim have been used there. The contract layer
+  (LED timing, how the looks appear) has not been checked on hardware. The Mega and Pro Mini builds have never been
+  flashed to a board: bench-test them before they go anywhere near a droid.
 
 ## Fork facts
 
@@ -639,7 +639,7 @@ dim frame that shows the new colour within its rounding, as the core's `LOOK_MIN
 ## Bench checklist for release 1 (not run)
 
 Nothing below has been done. It is the list to work through, on the Mega ADK on the bench or in
-place in the dome, before the README's "never been flashed" sentence changes. Record every
+place in the dome, before the README's status table says the Mega build has run on a board. Record every
 observation here.
 
 Before flashing: take a flash dump as the rollback (`avrdude -p atmega2560 -c wiring -b 115200
@@ -817,7 +817,7 @@ run on a board.
 ## Saved servo calibration
 
 Added 2026-12-18. Design and open points: `docs/superpowers/specs/2026-12-18-saved-calibration-design.md`.
-Host-tested and simulated; not run on a board.
+First used on a droid on 2026-12-18 (ESP32 build, front holo); the Mega build has not been run on a board.
 
 - **What changed for stock behaviour:** every read of `HPpos` (the position command, RC mode, holo
   aim) goes through `DN_POS`, which is the table in RAM (`dnCal`) on the Mega and ESP32 builds and
