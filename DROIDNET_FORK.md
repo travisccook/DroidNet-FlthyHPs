@@ -34,6 +34,10 @@ sets jewel brightness 1-255 in RAM. See "Native brightness" below.
 And it **announces itself to the WCB** (WDP device announce) every 25-30 s. See "WDP device
 announce" below.
 
+And it adds **holo aim**, two native servo commands (`<unit>107XXXYYYS`, `<unit>108`) that make a
+holoprojector follow a joystick. See "Holo aim" below. This is the one place the fork moves a servo,
+and it is outside the contract layer.
+
 ## Status
 
 - **Contract v1.3, release 1: built.** The shared core at revision CA1.5, and this board's layer on
@@ -781,6 +785,34 @@ Nothing below has been done; write what was seen in the last column.
   forks), and the `run.sh` stage 3 guard, which cuts the marked region out of `src/main.cpp` and
   fails closed if the markers or the `H` branch are missing, or if the region or the parser names
   the servo command path. `pio check` analyses `native_ext.h` too.
+
+## Holo aim
+
+Added 2026-12-18. Design, bench list and open questions:
+`docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md`. Host-tested and simulated; not
+run on a board.
+
+- **Wire form:** `<F|R|T>107XXXYYYS` (stick X and Y, 000-255, and a counter 0-9) and `<F|R|T>108`
+  (done). They are servo functions 07 and 08 of the stock grammar. Several-holo designators, a `|<n>`
+  suffix and any other shape are ignored: the branch in `src/main.cpp` takes both functions away from
+  `processCommands()`, so a broken aim line can never be stored as a servo function.
+- **Core:** `src/aim/holo_aim.h`, pure C++ and integer only: `aimParse()`, `AimState` (`accept()` for
+  the counter, `expired()` for the 500 ms deadman) and `aimPulse()`, the bilinear blend of the nine
+  `HPpos` positions.
+- **Handler:** `aimCommand()` in `src/main.cpp`. It sets the holo's `HP_command` function to 7 with
+  halt 0 (the stock twitch gate then leaves the holo alone and no halt timer runs), calls
+  `enableServos()` and starts a `servos.moveTo()` of `AIM_GLIDE_MS` on both servos. `loop()` flushes
+  function 7 when `AimState::expired()` says so. `108` and the deadman only flush while the function
+  is still 7, so a preset or a wag that took the holo mid-aim is left alone.
+- **ESP32 build:** `src/mesh/aim_slot.h`. `onWcbCommand()` offers every line to the slots first; an
+  aim line stays there (newest wins, one slot a holo) and `meshService()` takes it when the queue is
+  empty. `108` empties its holo's slot and goes through the queue. Aim lines aren't logged to USB.
+- **Size:** Mega 46,910 to 48,302 B of flash and 4,720 to 4,744 B of SRAM; Pro Mini 20,530 to 21,754 B
+  (limit 28,672) and 1,267 to 1,291 B of static RAM (limit 1,536).
+- **Tests:** `test/host/test_holo_aim.cpp` (stage 6a), `test/host/test_aim_slot.cpp` (stage 6s) and
+  the `aim_*` scenarios at the end of `test/host/sim/scenarios_native.inc` (stage 2b), for which the
+  fake servo board now remembers each pin's last target and move time.
+- **The contract layer is untouched** and still never names the servo path (stage 3).
 
 ## WDP device announce
 

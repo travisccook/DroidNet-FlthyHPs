@@ -734,6 +734,13 @@ static inline bool dnServoTwitchOverdue(byte hp) { return millis() > twitchHPTim
 #else
 #include "contract/ContractFlthy.h"
 #endif
+///*****   DroidNet holo aim: a holo follows a joystick (<unit>107XXXYYYS, <unit>108).   *****///
+///*****   A native SERVO command, never part of the contract layer. Needs the nine      *****///
+///*****   calibrated positions, so there is none with Basic Positioning.                *****///
+#include "aim/holo_aim.h"
+#define AIM_INVERT_X false   // true: the holo goes right when the stick goes left
+#define AIM_INVERT_Y false   // true: the holo goes down when the stick goes up
+AimState dnAim[HPCOUNT];
 #if defined(ARDUINO_ARCH_ESP32)
 #include "mesh/mesh_intake.h"            // WCB mesh -> line queue -> inputString (ESP32 only)
 #include "mesh/mesh_ota.h"               // firmware updates over the mesh (WCB relay OTA)
@@ -994,12 +1001,21 @@ void loop(){
         if(dnU=='R' || dnU=='X' || dnU=='Z' || dnU=='A') contractOwnerServoTwitch(1, functionState == 99);
         if(dnU=='T' || dnU=='Y' || dnU=='Z' || dnU=='A') contractOwnerServoTwitch(2, functionState == 99);
       }
+      if(typeState == 1 && (functionState == 7 || functionState == 8))   // DroidNet holo aim: handled here and never by processCommands,
+      {                                                                  // so a line that is not a whole aim command does nothing at all
+        const char dnU = inputBuffer[0];
+        const int8_t dnHp = dnU=='F' ? 0 : dnU=='R' ? 1 : dnU=='T' ? 2 : -1;   // one holo a line: X, Y, Z and A are ignored
+        if(dnHp >= 0 && !dnPiped) aimCommand(dnHp, functionState == 7, inputBuffer, commandLength);
+      }
+      else
+      {
       if(inputBuffer[0]=='F' || inputBuffer[0]=='X' || inputBuffer[0]=='Y' || inputBuffer[0]=='A')
         processCommands(0,typeState);
       if(inputBuffer[0]=='R' || inputBuffer[0]=='X' || inputBuffer[0]=='Z' || inputBuffer[0]=='A')
         processCommands(1,typeState);
       if(inputBuffer[0]=='T' || inputBuffer[0]=='Y' || inputBuffer[0]=='Z' || inputBuffer[0]=='A')
         processCommands(2,typeState);
+      }
     }
     else if (inputBuffer[0]=='S')                      // Major Sequences (Both LEDS and HP Servos)
     {
@@ -1150,6 +1166,9 @@ void loop(){
           WagCount[i] = -1; 
        }
      }
+     if(dnAim[i].expired(millis()) && HP_command[i].HPFunction == 7) {   // DroidNet holo aim: no aim line for AIM_DEADMAN_MS,
+        flushCommandArray(i, 1);                                           // so the holo stays where it is and twitches again
+     }
      switch (HP_command[i].HPFunction) {
       case 0: break; // Do Nothing
       case 1: positionHP(i,HP_command[i].HPOption1,SERVO_SPEED[0]); flushCommandArray(i,1); break;  
@@ -1158,6 +1177,7 @@ void loop(){
       case 4: twitchHP(i,0); flushCommandArray(i,1); break;
       case 5: wagHP(i,1); break;  // Wags HP Left/Right   
       case 6: wagHP(i,2); break;  // Wags HP Up/Down  
+      case 7: break;              // DroidNet holo aim: aimCommand() moved the servos when the line arrived
       case 98: enableTwitchHP[i]=false; flushCommandArray(i,1); break;   // Clear Function, Disable Servo Random Twitch
       case 99: enableTwitchHP[i]=true; flushCommandArray(i,1); break;   // Clear Function, Enable Servo Random Twitch
       default: break;
@@ -1386,6 +1406,36 @@ void RCHP(byte hp, byte type) {
         flushCommandArray(hp,1);
     #endif
   #endif      
+}
+
+// DroidNet holo aim. `aim` true: the line is "<unit>107XXXYYYS" and the holo goes where the stick
+// points, between its nine calibrated positions. `aim` false ("<unit>108"): aim is done.
+// While a holo is aimed its servo function is 7, which keeps the auto twitch off it, and every aim
+// line keeps the servos powered. Aim ends on "108", or by itself AIM_DEADMAN_MS after the last line
+// (loop()); either way the holo stays where it is and the twitch timer starts afresh.
+void aimCommand(byte hp, bool aim, const char* line, byte len) {
+  #ifndef ENABLEBASICHP
+    if(!aim) {
+      const bool aimed = dnAim[hp].active && HP_command[hp].HPFunction == 7;
+      dnAim[hp].done();
+      if(aimed) flushCommandArray(hp, 1);      // another servo command took the holo meanwhile: leave that one alone
+      return;
+    }
+    uint8_t x, y, seq;
+    if(!aimParse(line, len, x, y, seq) || !dnAim[hp].accept(seq, millis())) return;
+    HP_command[hp].HPFunction = 7;
+    HP_command[hp].HPOption1 = -1;
+    HP_command[hp].HPHalt = 0;                 // no halt timer: the deadman ends it
+    WagCount[hp] = -1;
+    enableServos();
+    for(byte s=0; s<2; s++) {
+      uint16_t p[9];
+      for(byte i=0; i<9; i++) p[i] = pgm_read_word(&(HPpos[hp][i][s]));
+      servos.moveTo(HPpins[hp][s], AIM_GLIDE_MS, mapPulselength(aimPulse(p, x, y, AIM_INVERT_X, AIM_INVERT_Y)));
+    }
+  #else
+    (void)hp; (void)aim; (void)line; (void)len;
+  #endif
 }
 
 void wagHP(byte hp, byte type){

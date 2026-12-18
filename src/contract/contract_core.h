@@ -89,7 +89,7 @@ struct ContractParams {
 
 struct ParsedContract {
   bool valid = false;
-  char cls = 0;   // 'L' 'P' 'H' '*'
+  char cls = 0;   // 'L' 'P' 'H' 'M' '*'   (M: the Magic Panel, core CA2.1)
   char unit = 0;  // 'F' 'R' 'T' '*'
   ContractVerb verb = CV_NONE;
   ContractParams params;
@@ -400,7 +400,9 @@ inline bool contractParse(const char* afterBang, ParsedContract& out) {
   size_t n = strlen(afterBang);
   if (n < 3) return false;                         // need class + unit + verb
   char cls = afterBang[0], unit = afterBang[1];
-  if (cls != 'L' && cls != 'P' && cls != 'H' && cls != '*') return false;
+  // CA2.1 adds class M, the Printed Droid Magic Panel (one unit, F). Additive: a board on an older
+  // core drops an M line here, as it drops any class it does not know, and no L, P or H line changes.
+  if (cls != 'L' && cls != 'P' && cls != 'H' && cls != 'M' && cls != '*') return false;
   if (unit != 'F' && unit != 'R' && unit != 'T' && unit != '*') return false;
   ContractVerb verb = _verbFromChar(afterBang[2]);
   if (verb == CV_NONE) return false;

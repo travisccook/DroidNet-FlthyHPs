@@ -115,7 +115,7 @@ static analysis can rule out.)
 
 ## What this fork adds
 
-Three things:
+Four things:
 
 1. an additive **Driveable-Animation Contract**, so an external tool (Cantina Studio — a
    music-analysis and dome-lighting authoring tool) can drive the holoprojector jewels in time with
@@ -123,7 +123,9 @@ Three things:
 2. one native **brightness** command, `H<unit>B<level>` (see
    [One native command: brightness](#one-native-command-brightness) below);
 3. a **WDP device announce**, so the WCB it is wired to knows what it is (see
-   [WDP device announce](#wdp-device-announce) below).
+   [WDP device announce](#wdp-device-announce) below);
+4. **holo aim**, two native servo commands that make a holoprojector follow a joystick (see
+   [Holo aim: a holo follows a joystick](#holo-aim-a-holo-follows-a-joystick) below).
 
 The wire grammar is a single new command prefix:
 
@@ -312,6 +314,31 @@ H <unit> B <level>        e.g. HAB128 (all), HFB255 (front), HTB1 (top)
 
 Stock v1.81 has no `H` branch, so an unflashed board ignores the command.
 
+### Holo aim: a holo follows a joystick
+
+Two native servo commands, for a controller that sends a joystick's position many times a second.
+DroidNet-SHADOW-C2B5 sends them while L1 is held on the dome controller.
+
+| Command | What it does |
+| --- | --- |
+| `<F\|R\|T>107XXXYYYS` | Aim that holo. `XXX` and `YYY` are the stick's X and Y, `000` to `255` (128 is the middle, X 0 is left, Y 0 is up). `S` is a counter, `0` to `9`, one higher on each line. |
+| `<F\|R\|T>108` | Aim done. The holo stays where it is and twitches again. |
+
+- **Where it points.** The middle of the stick is the holo's Center position, the ends of each axis are
+  Left, Right, Up and Down, and the corners are the four corner positions. In between, each servo's
+  pulse is blended from the calibrated positions around it (`HPpos`), so the holo stays inside the
+  positions the twitch already uses. `AIM_INVERT_X` and `AIM_INVERT_Y` in `src/main.cpp` flip an axis.
+- **While aimed** the holo doesn't twitch and its servos stay powered. Each line starts a 60 ms glide
+  to the new position.
+- **It ends by itself** 500 ms after the last aim line, so a sender that goes away can't leave the
+  holo held. Send a line at least every 250 ms to keep it.
+- **Old lines are dropped.** A line counts when its counter is 1 to 5 ahead of the last one applied.
+- **One holo a line.** `A`, `X`, `Y` and `Z` are ignored, and so is any line that isn't exactly the
+  form above. Another servo command sent mid-aim takes the holo.
+- Not available with Basic Positioning (`ENABLEBASICHP`). Works on every build, the Pro Mini included.
+- Design: [docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md](docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md).
+  Host-tested and simulated; not run on a board.
+
 ### WDP device announce
 
 The board tells the WCB it is wired to what it is, with the WDP device announce of Greg Hulette's
@@ -353,12 +380,14 @@ Honest, file-level:
 | Path | Whose | What |
 | --- | --- | --- |
 | `src/main.cpp` | **Ryan Sondgeroth** | The firmware. Ours: the hooks listed below. |
-| `include/functions.h` | **Ryan Sondgeroth** | Function declarations. Untouched. |
+| `include/functions.h` | **Ryan Sondgeroth** | Function declarations. Ours: the one for `aimCommand()`. |
 | `lib/Servos/*` | **Graham Short** (BHD) | The slow-servo library, GPL-3.0-or-later. Untouched except that we added the missing `LICENSE` file. |
 | `README_C2B5.md` | prior collection | The README that came with our vendored copy. Not Ryan's own words. |
 | `src/contract/contract_core.h` | **ours** | Wire parser, beat clock, effect math, score table. Pure C++, no dependencies. Byte-identical across all three DroidNet forks. |
 | `src/contract/ContractFlthy.h` | **ours** | The render layer: maps the contract onto *this* board's LED primitives. |
 | `src/droidnet/native_ext.h` | **ours** | The pure parser for the native brightness command `H<unit>B<level>`. No dependencies. |
+| `src/aim/holo_aim.h` | **ours** | Holo aim: the aim line's grammar, its counter and deadman, and the stick-to-servo math. No dependencies. |
+| `src/mesh/aim_slot.h` | **ours** | ESP32 build: keeps only the newest aim line a holo. |
 | `src/droidnet/dn_strip.h` | **ours** | The jewels' strip type: `Adafruit_NeoPixel` whose `show()` passes the contract's onset gate (S9). |
 | `src/wdp/wdp_announce_core.h` | **ours** | The WDP device announce: builds the line, schedules it, hands it out in pieces. Pure C++, no dependencies. Byte-identical across all three DroidNet forks. |
 | `src/wdp/wdp_fork.h` | **ours** | This board's announce identity and its `Serial` adapter. |
@@ -397,6 +426,9 @@ purpose:
 - one `contractOwnerBrightness()` call in the brightness branch, `contractNativeTakeover()` calls in
   front of the stock LED command and `S<n>` dispatch (a button ends the show on its unit), and
   `contractOwnerServoTwitch()` calls for `198` and `199`,
+- for holo aim: one `#include` of `aim/holo_aim.h` with its two invert switches and state, a branch in
+  front of the stock `processCommands()` calls that takes servo functions 07 and 08, a deadman check
+  and an empty `case 7` in the servo switch, and `aimCommand()` after `RCHP()`,
 - a `#ifdef DN_LOOP_PROBE` block at the end of `loop()`, compiled only into the bench build.
 
 Of everything `git diff 5385a7c..HEAD --stat` lists, only the files marked **ours** above and our
@@ -459,7 +491,7 @@ controller installed in the droid. It's a stripped-down build. The Pro Mini has 
 DroidNet contract layer's score buffer alone is 2,112 B. So this build has **no contract layer**:
 
 - **What it keeps:** Ryan's command set as it was, the native brightness command (`H<unit>B<level>`),
-  the WDP announce, and serial and I2C input.
+  holo aim, the WDP announce, and serial and I2C input.
 - **What it drops:** contract (`!`) lines, which are ignored, and functions 116–118, which draw nothing.
 - **How it announces itself:** caps `hp.servo hp.led`, without `droidnet.contract`, so the Booster
   doesn't send it contract commands.
@@ -546,8 +578,8 @@ both with the same version stamp and compares the two images byte for byte.
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
-error saying exactly that. The ESP32 image currently uses 100,928 B of RAM (30.8%) and 1,056,381 B of
-its 1,920 KB app slot (53.7%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+error saying exactly that. The ESP32 image currently uses 101,352 B of RAM (30.9%) and 1,058,029 B of
+its 1,920 KB app slot (53.8%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 On the mesh the board announces itself as `FlthyHPs` with the same caps as the wired Mega build
 (`droidnet.contract contract.1.4 hp.servo hp.led`), so the Booster sends it contract shows. A
