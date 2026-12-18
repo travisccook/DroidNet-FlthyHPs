@@ -23,6 +23,8 @@
 #   6q. mesh line queue unit tests (the ESP32 build's Wi-Fi-task -> loop hand-off; ASan/UBSan)
 #   6t. the same queue across two threads with a real lock (ThreadSanitizer where the compiler has it)
 #   6f. mesh settings fingerprint (a saved channel is used only for the settings it was saved under)
+#   6a. holo aim core unit tests (the aim line, the counter, the deadman, stick to servo; ASan/UBSan)
+#   6s. holo aim slots unit tests (the ESP32 build keeps only the newest aim line; ASan/UBSan)
 #   6o. OTA session core unit tests (the ESP32 build's WCB relay OTA target; ASan/UBSan)
 #   6v. OTA validity gate unit tests (a new image keeps itself only if it hears the mesh)
 #   6r. tools/release_esp32.py unit tests (the OTA image + manifest)
@@ -323,6 +325,8 @@ if want 6t; then
   RAN="$RAN 6t"
 fi
 stage 6f "mesh settings fingerprint unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_mesh_fingerprint.cpp
+stage 6a "holo aim core unit tests" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_holo_aim.cpp
+stage 6s "holo aim slots unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_aim_slot.cpp
 stage 6o "OTA session core unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_core.cpp
 stage 6v "OTA validity gate unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_validity.cpp
 if want 6r; then

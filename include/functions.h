@@ -21,6 +21,7 @@ void twitchHP(byte hp, byte randtwitch);
 void resetHPtwitch(byte hp);
 void wagHP(byte hp, byte type);
 void RCHP(byte hp, byte type);
+void aimCommand(byte hp, bool aim, const char* line, byte len);
 void enableServos();
 void statusLEDOn();
 void serialEvent();

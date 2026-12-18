@@ -38,6 +38,7 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #include <WCB_Client.h>
 #pragma pop_macro("VERSION")
 #include "line_queue.h"
+#include "aim_slot.h"
 #include "mesh_fingerprint.h"
 
 // The version the board announces (?WDP,LIST) and the release manifest carries: the base, then
@@ -60,9 +61,12 @@ struct Esp32Lock {
 };
 
 static LineQueue<Esp32Lock, 8, INPUTBUFFERLEN> gMeshQueue;
+// Holo aim lines ("F107...", up to 20 a second): only the newest one a holo is kept (aim_slot.h).
+static AimSlots<Esp32Lock, INPUTBUFFERLEN> gAimSlots;
 
 // Wi-Fi task: copy and return. No Serial, no String, no allocation here.
 static void onWcbCommand(uint8_t sender, const char* cmd) {
+  if (gAimSlots.offer(sender, cmd)) return;
   gMeshQueue.push(sender, cmd);
 }
 
@@ -134,7 +138,7 @@ static void meshBegin() {
 // Throw away commands that arrived while an OTA transfer held the loop, so a failed or aborted update
 // isn't followed by a burst of stale moves. Returns how many were discarded.
 static uint8_t meshDiscardBacklog() {
-  uint8_t n = gMeshQueue.clear();
+  uint8_t n = (uint8_t)(gMeshQueue.clear() + gAimSlots.clear());
   if (n) Serial.printf("[mesh] discarded %u command(s) received during the OTA transfer\n", (unsigned)n);
   return n;
 }
@@ -157,9 +161,10 @@ static bool meshService(String& out, bool canTake) {
   }
   char line[INPUTBUFFERLEN];
   uint8_t sender = 0;
-  if (!gMeshQueue.pop(line, &sender)) return false;
+  const bool queued = gMeshQueue.pop(line, &sender);
+  if (!queued && !gAimSlots.take(line, &sender)) return false;   // the queue first: commands keep their order
   gLastMeshLineMs = millis();
-  Serial.printf("[mesh] W%u: %s\n", (unsigned)sender, line);
+  if (queued) Serial.printf("[mesh] W%u: %s\n", (unsigned)sender, line);   // not for aim lines: 20 a second
   out = line;
   return true;
 }
