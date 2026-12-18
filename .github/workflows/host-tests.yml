@@ -1,13 +1,14 @@
-# The host suite on every push, and the real ATmega2560 cross-compile.
+# The host suite on every push, and the real cross-compiles (ATmega2560, ATmega328P, ESP32-S3).
 #
 # `host` runs every stage of test/host/run.sh that needs no microcontroller toolchain, including
 # stage 0 (the shared core files are byte-identical to the RSeries commit in src/contract/CORE_PIN)
 # and stage 2b, which runs the real src/main.cpp on a fake Arduino core. The runner fails (it does not
 # skip) when no compiler can link ASan/UBSan, so a green run means the fuzz stages ran sanitized.
 #
-# `firmware` is stage 7: `pio run -e FlthyHPs`. REQUIRE_PIO=1 turns "PlatformIO is missing" into
-# a failure here, where on a developer's machine it is a reported skip. A successful link is not
-# a bench test.
+# `firmware` is stage 7: the Mega image and its probe build, the Pro Mini image (size-guarded) and the
+# ESP32-S3 image with its rollback-test build (placeholder mesh settings). REQUIRE_PIO=1 turns
+# "PlatformIO is missing" into a failure here, where on a developer's machine it is a reported skip.
+# A successful link is not a bench test.
 name: host-tests
 on: [push, pull_request]
 jobs:
@@ -24,7 +25,7 @@ jobs:
       - name: Compilers
         run: sudo apt-get update && sudo apt-get install -y clang g++
       - name: Host stages
-        run: RSERIES_DIR="$PWD/rseries" REQUIRE_CORE_PIN=1 ONLY="0 1 1f 1g 1h 1j 1b 1c 2 2b 3 4 5 6" bash test/host/run.sh
+        run: RSERIES_DIR="$PWD/rseries" REQUIRE_CORE_PIN=1 ONLY="0 1 1f 1g 1h 1j 1b 1c 2 2b 3 4 5 6 6q 6t 6f 6o 6v 6r" bash test/host/run.sh
   firmware:
     runs-on: ubuntu-latest
     steps:
@@ -35,5 +36,5 @@ jobs:
           key: pio-${{ hashFiles('platformio.ini') }}
       - name: PlatformIO
         run: pip install platformio
-      - name: Cross-compile the ATmega2560 image
+      - name: Cross-compile the firmware images
         run: REQUIRE_PIO=1 ONLY=7 bash test/host/run.sh
