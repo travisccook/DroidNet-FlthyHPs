@@ -510,7 +510,8 @@ QT Py face up, USB-C toward the screw terminal, in the seven socket positions at
 | GND | GND | yes | ground |
 | **5V** | RAW | **no** | RAW is the 5 V rail itself: power comes by a wire with a diode |
 | **A3 · GPIO 8** | GND | **no** | it would short to ground; the firmware never drives it |
-| A0, A1, A2, 3V, MO | TX, RX, RST, RST, VCC | may | only to hold the board; nothing on the breakout uses those socket pins |
+| A0, A1 | TX, RX | may | only to hold the board, and only with the serial cable unplugged: TX and RX go to the serial header, where a MarcDuino or WCB would put 5 V on a 3.3 V pin |
+| A2, 3V, MO | RST, RST, VCC | may | only to hold the board; nothing on the breakout uses those socket pins |
 
 Wires to add:
 
