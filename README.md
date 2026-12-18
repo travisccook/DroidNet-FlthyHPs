@@ -546,7 +546,7 @@ both with the same version stamp and compares the two images byte for byte.
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
-error saying exactly that. The ESP32 image currently uses 100,920 B of RAM (30.8%) and 1,055,249 B of
+error saying exactly that. The ESP32 image currently uses 100,928 B of RAM (30.8%) and 1,055,905 B of
 its 1,920 KB app slot (53.7%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 **Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB

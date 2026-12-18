@@ -29,6 +29,8 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <WiFi.h>
+#include <esp_wifi.h>
 // main.cpp (upstream) defines VERSION as a macro; WCB_Client's headers declare a constant of that
 // name. Hide the macro for this include only, rather than renaming upstream's.
 #pragma push_macro("VERSION")
@@ -84,6 +86,16 @@ static WCB_Client wcb(MESH_MAC_OCT2, MESH_MAC_OCT3, MESH_PASSWORD, MESH_WCB_QUAN
 
 void meshOtaAttach();   // src/mesh/mesh_ota.h: registers the OTA raw-packet hook
 
+// Transmit watchdog (WCB_Client): a radio can wedge so that it says every frame went out and sends none. The library
+// asks the mesh every 30 s whether it still hears this board and restarts ESP-NOW by itself when three asks go
+// unanswered. Level 2 means that restart did not help: meshService() restarts the board once it is idle.
+static volatile uint8_t gTxStall = 0;
+static void onMeshTxStall(uint8_t level, uint32_t stalledMs) {   // loop task, from update()
+  gTxStall = level;
+  Serial.printf("[mesh] transmit watchdog level %u, %lu ms unheard\n", (unsigned)level, (unsigned long)stalledMs);
+}
+static unsigned long gLastMeshLineMs = 0;
+
 static void meshBegin() {
   Preferences prefs;
   prefs.begin("flthymesh", false);
@@ -100,14 +112,20 @@ static void meshBegin() {
   wcb.onChannelMove(onMeshChannelMove);
   wcb.setIdentity("FlthyHPs", MESH_FW_VERSION, "qtpys3", "hp.servo hp.led");
   meshOtaAttach();                       // before begin(): OTA frames can arrive as soon as we join
+  wcb.setTxWatchdog(true);
+  wcb.onTxStall(onMeshTxStall);
 #if defined(FLTHY_ROLLBACK_TEST)
   // Bench-only image (env FlthyHPs-qtpys3-rollbacktest): never joins the mesh, so after an OTA the
   // validity gate must roll it back within 30 s.
   Serial.println(F("[test] ROLLBACK TEST IMAGE: mesh deliberately not started"));
   return;
 #endif
-  if (!wcb.begin()) Serial.println(F("[mesh] begin failed"));
-  else Serial.printf("[mesh] joined as device %u\n", (unsigned)MESH_DEVICE_ID);
+  // No modem sleep: a sleeping radio misses ESP-NOW frames. The library turns it off only when a SoftAP runs, and
+  // the core may set it again once the station starts, to what it was told here.
+  WiFi.setSleep(WIFI_PS_NONE);
+  if (!wcb.begin()) { Serial.println(F("[mesh] begin failed")); return; }
+  esp_wifi_set_ps(WIFI_PS_NONE);
+  Serial.printf("[mesh] joined as device %u\n", (unsigned)MESH_DEVICE_ID);
 }
 
 // Call on EVERY loop() pass: wcb.update() drives heartbeats, channel sync and retries.
@@ -129,10 +147,18 @@ static bool meshService(String& out, bool canTake) {
     Serial.printf("[mesh] dropped %u\n", (unsigned)dropped);
     lastDropped = dropped;
   }
-  if (!canTake) return false;
+  if (!canTake) return false;               // false during an OTA transfer too
+  // The watchdog gave up: restart, but not within 5 s of a command, so a move it started can finish.
+  if (gTxStall >= 2 && millis() - gLastMeshLineMs >= 5000) {
+    Serial.println(F("[mesh] the radio still sends nothing after an ESP-NOW restart: restarting"));
+    Serial.flush();
+    delay(100);
+    ESP.restart();
+  }
   char line[INPUTBUFFERLEN];
   uint8_t sender = 0;
   if (!gMeshQueue.pop(line, &sender)) return false;
+  gLastMeshLineMs = millis();
   Serial.printf("[mesh] W%u: %s\n", (unsigned)sender, line);
   out = line;
   return true;
