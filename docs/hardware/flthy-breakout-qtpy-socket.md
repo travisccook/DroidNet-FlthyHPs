@@ -1,13 +1,16 @@
 # A QT Py ESP32-S3 in the Flthy BreakOut socket
 
-**Not built or tested.** These notes come from the board file and the source code only. Diagram:
-[`flthy-breakout-qtpy-socket.html`](flthy-breakout-qtpy-socket.html), drawn to scale from the board file.
+**Not tested on hardware.** No board has been fitted this way yet. Everything here comes from the board file,
+the source code and builds on a computer. Diagram, to scale from the board file:
+[`flthy-breakout-qtpy-socket.html`](flthy-breakout-qtpy-socket.html).
 
-This is an alternative to the wiring in `qtpy-esp32s3-pinout.html`. The QT Py goes into the Pro Mini socket of
-Ryan Sondgeroth's Flthy BreakOut, as the PSI Pro mod puts it into the Pro Micro socket. That keeps the
-breakout's jewel headers, screw-terminal power, servo header and mounting. It still needs a few wires, and a pin
-map of its own. **Today's `FlthyHPs-qtpys3` image must not go in this socket:** it drives GPIO 8 as OE, and here
-GPIO 8 sits on a ground pin.
+This is how the `FlthyHPs-qtpys3` build fits the droid. The QT Py goes into the Pro Mini socket of Ryan
+Sondgeroth's Flthy BreakOut, as the PSI Pro mod puts it into the Pro Micro socket. That keeps the breakout's
+jewel headers, screw-terminal power, servo header and mounting. It needs three short jumpers, a 5 V wire, and
+the PCA9685's logic moved to 3.3 V. The firmware's pins (`src/board/pins_qtpys3.h`) follow the socket.
+
+**An image built before 2026-12-18 uses other pins.** It drives GPIO 8 as OE, and in this socket GPIO 8 sits on
+a ground pin. None was released; build from this tree.
 
 ## Source
 
@@ -52,6 +55,9 @@ down: that swaps the columns and keeps the USB end.
 | SCK · 36 | A2 | yes | I2C SCL, by a jumper to A5 |
 | RX · 16 | A1 | yes | PCA9685 OE, by a jumper to 10 (optional) |
 
+The firmware never uses GPIO 17 (A1) or 9 (A2), and nothing may ever drive GPIO 8 (A3): the build stops if a pin
+in `pins_qtpys3.h` is set to 8. GPIO 18 (A0) is the RC input, used only if you wire one (below).
+
 "May" means the socket pin under it goes nowhere, so it may be fitted only to hold the board.
 
 ## Wires to add
@@ -59,6 +65,7 @@ down: that swaps the columns and keeps the USB end.
 1. **SDA:** a jumper from the S pin of the A3 header to the A4 pin of the two-pin A4/A5 header.
 2. **SCL:** a jumper from the S pin of the A2 header to the A5 pin.
 3. **OE (optional):** a jumper from the S pin of the A1 header to the S pin of the 10 header.
+   Fit it unless you have a reason not to; see "The OE jumper" below.
 4. **5 V:** from any V pin to the QT Py's 5V pin through a Schottky diode (1N5817), band toward the QT Py; or to
    the BAT pad with no diode, as in the PSI Pro's `docs/ESP32_SETUP.md`. Don't fit the 5V pin: RAW is the 5 V
    rail itself, and USB on the QT Py would feed the droid's 5 V.
@@ -67,7 +74,13 @@ down: that swaps the columns and keeps the USB end.
    is 5 V. Servo power on V+ stays at 5 V.
 
 Also unplug the serial header and anything on the two I2C headers: a MarcDuino there brings its own 5 V
-pull-ups.
+pull-ups. Commands come over the WCB mesh, not over either of them.
+
+6. **RC input (rare, optional).** Ryan's RC mode (servo functions 2 and 3) reads an RC receiver channel. On the
+   Pro Mini it came in on pin 9, which the QT Py doesn't reach. Run a jumper from the S pin of the 9 header to
+   the Tx pin of the serial header: that is the socket's TX, where the QT Py's A0 (GPIO 18) sits, so fit that
+   header pin. **The receiver's signal must be 3.3 V.** A 5 V receiver needs a level shifter. Without a
+   receiver, RC mode does nothing (it waits at most 50 ms for a pulse).
 
 ### The A0 to A3 headers are free
 
@@ -82,23 +95,30 @@ OE switches all sixteen PCA9685 outputs on (low) or off (high). The firmware ena
 holoprojector servo moves and disables them once the move has had time to finish, so the servos go quiet between
 moves (`OUTPUT_ENABLED_ON`, on the Pro Mini's pin 10). Pin 10 is the twelfth socket pin, past the QT Py's reach,
 hence the jumper. Without it, Adafruit's board holds OE low itself: outputs stay on, servos hold position and may
-hum, and moves work the same. That build would then set `OUTPUT_ENABLED_ON false`.
+hum, and moves work the same. The firmware then drives GPIO 16 into a pin that goes nowhere, which does no harm.
 
-## Firmware pin map (sketch, not built)
+## The firmware's pins
 
-A separate pin header and build, so today's `FlthyHPs-qtpys3` stays as it is.
+`src/board/pins_qtpys3.h`:
 
 ```cpp
-// QT Py ESP32-S3 in the Flthy BreakOut v2.1 Pro Mini socket
 #define QTPY_PIN_JEWEL_FRONT  7  // SDA label, socket 2
 #define QTPY_PIN_JEWEL_REAR   6  // SCL label, socket 3
 #define QTPY_PIN_JEWEL_TOP    5  // TX label,  socket 4
-#define QTPY_PIN_I2C_SDA     37  // MI,  socket A3, jumper to A4
-#define QTPY_PIN_I2C_SCL     36  // SCK, socket A2, jumper to A5
-#define QTPY_PIN_OE          16  // RX,  socket A1, jumper to 10
-// GPIO 8 (A3) sits on GND: never drive it.
-// main.cpp: Wire.begin(QTPY_PIN_I2C_SDA, QTPY_PIN_I2C_SCL);
+#define QTPY_PIN_I2C_SDA     37  // MI label,  socket A3, jumper to A4
+#define QTPY_PIN_I2C_SCL     36  // SCK label, socket A2, jumper to A5
+#define QTPY_PIN_OE          16  // RX label,  socket A1, jumper to pin 10
+#define QTPY_PIN_RC          18  // A0 label,  socket TX: optional RC receiver input, 3.3 V signal only
+#define QTPY_PIN_ON_GROUND    8  // A3 label,  socket GND: nothing may drive it
 ```
+
+`setup()` calls `Wire.setPins(37, 36)` before the bus starts, so the servo driver's own `Wire.begin()` uses the
+same pins. A QT Py wired by hand, off the breakout, uses the same GPIOs.
+
+## Setting up the mesh, flashing and updates
+
+As for any `FlthyHPs-qtpys3` board: see "ESP32 build" in the [README](../../README.md). Flash the QT Py over USB
+before it goes into the socket, then work through [`esp32-bench-checklist.md`](esp32-bench-checklist.md).
 
 ## Check on the bench first
 

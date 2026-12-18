@@ -1,13 +1,14 @@
 # ESP32 (QT Py ESP32-S3) bench checklist
 
 First power-up of the `FlthyHPs-qtpys3` build. Nothing here has run on hardware before, so do this on
-the bench with jewels and servos **not** installed in the dome. Wiring:
-`docs/hardware/qtpy-esp32s3-pinout.html`. Spec: `docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`.
+the bench with jewels and servos **not** installed in the dome. Wiring: the QT Py in the Flthy BreakOut's
+Pro Mini socket, `docs/hardware/flthy-breakout-qtpy-socket.md` (diagram: `flthy-breakout-qtpy-socket.html`).
+Flash it before it goes into the socket. Spec: `docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`.
 
 Before you start: every WCB on firmware 6.0 or later, with ETM on and checksums on (`?ETM,CHKSM` on; WCB_Client
 checksums every command by default, and a mesh with checksums off drops them, with only a USB log line to show for it); `include/mesh_config.h` filled in from `?WCBM`,
 `?WCBP` and `?WCBQ`; the device ID is free (or 20 with `?SPECIAL,ON` on the WCBs).
-Power: if the droid's 5 V feeds the QT Py's 5V pin, put a diode in that wire: anode to the droid's 5 V,
+Power: the QT Py's 5V pin is not fitted in the socket (it would land on RAW, the 5 V rail). If a wire feeds it, put a diode in that wire: anode to the droid's 5 V,
 cathode to the 5V pin, as Adafruit's QT Py ESP32-S3 pinout page asks. Otherwise, with USB plugged in for
 the monitor, USB power reaches the droid's 5 V wiring. A 1N4001 from the 10-pack works (about 0.7 V
 drop, fine for the 3.3 V regulator); a Schottky such as a 1N5817 drops less.
@@ -30,7 +31,9 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
   follows a jewel or happens on every frame, and report it. Only if it follows one jewel, put a 1N4001 in that
   jewel's 5 V wire.
 - [ ] **6. Servos through the PCA9685.** Send `F1011` (front holo to center), then `A104` (random positions).
-  Pass: the servos move, and go quiet (OE off) shortly after each move.
+  Pass: the servos move, and go quiet (OE off) shortly after each move. Without the OE jumper (A1 to 10) they
+  move but stay powered between moves. If nothing moves, check the SDA and SCL jumpers (A3 to A4, A2 to A5) and
+  that the PCA9685's VCC comes from the QT Py's 3V pin.
 - [ ] **7. Contract show.** Run a short DroidNet contract show aimed at this board.
   Pass: it plays, and the holos go back to normal twitching when it ends.
 - [ ] **8. Burst.** Send 10 commands back to back.

@@ -773,6 +773,7 @@ void setup() {
   dnI2cLine.reserve(MAXCOMMANDLENGTH);     // DroidNet: no allocation when an I2C command is taken
 
 #if defined(ARDUINO_ARCH_ESP32)
+  Wire.setPins(QTPY_PIN_I2C_SDA, QTPY_PIN_I2C_SCL);  // before any begin: the servo driver begins the bus again
   Wire.begin();                            // I2C master only: commands come from the WCB mesh
 #else
   Wire.begin(I2CADDRESS);                  // Connects to I2C Bus and establishes address.

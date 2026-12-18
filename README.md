@@ -479,11 +479,51 @@ been flashed.
 A second build, `FlthyHPs-qtpys3`, runs the same firmware on an Adafruit QT Py ESP32-S3, the #5700 version (4 MB flash, 2 MB PSRAM; a #5426 needs a different build). On that
 board, commands come **only** over the WCB ESP-NOW mesh (through Greg Hulette's
 [WCB_Client](https://github.com/greghulette/WCBClient) library), so no serial line has to run to the
-holoprojectors. The jewels and the PCA9685 servo board connect as before. Design:
-`docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`; wiring:
-`docs/hardware/qtpy-esp32s3-pinout.html`. An alternative, not built: the QT Py in the Pro Mini socket of the
-Flthy BreakOut v2.1, with its own pin map (`docs/hardware/flthy-breakout-qtpy-socket.md`). Today's image must
-not go in that socket.
+holoprojectors. Design: `docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`.
+
+#### In the droid: the QT Py in the Flthy BreakOut's Pro Mini socket
+
+The QT Py takes the Pro Mini's place in the socket of Ryan's Flthy BreakOut v2.1, as on the PSI Pro it takes
+the Pro Micro's. The jewels, the screw-terminal power, the servo header and the mounting all stay. The
+firmware's pins (`src/board/pins_qtpys3.h`) are chosen by the socket pin each one lands on. **Not yet tried on
+a board.**
+
+- **Guide:** [`docs/hardware/flthy-breakout-qtpy-socket.md`](docs/hardware/flthy-breakout-qtpy-socket.md)
+- **Wiring diagram**, to scale from the board's Eagle file:
+  [`docs/hardware/flthy-breakout-qtpy-socket.html`](docs/hardware/flthy-breakout-qtpy-socket.html)
+  (download it and open it in a browser; GitHub shows only its source)
+
+QT Py face up, USB-C toward the screw terminal, in the seven socket positions at that end of each row:
+
+| QT Py pin | Lands on | Fit | Job |
+| --- | --- | --- | --- |
+| SDA · GPIO 7 | 2 | yes | front jewel data |
+| SCL · GPIO 6 | 3 | yes | rear jewel data |
+| TX · GPIO 5 | 4 | yes | top jewel data |
+| MI · GPIO 37 | A3 | yes | I2C SDA, by a jumper |
+| SCK · GPIO 36 | A2 | yes | I2C SCL, by a jumper |
+| RX · GPIO 16 | A1 | yes | PCA9685 OE, by a jumper (optional) |
+| GND | GND | yes | ground |
+| **5V** | RAW | **no** | RAW is the 5 V rail itself: power comes by a wire with a diode |
+| **A3 · GPIO 8** | GND | **no** | it would short to ground; the firmware never drives it |
+| A0, A1, A2, 3V, MO | TX, RX, RST, RST, VCC | may | only to hold the board; nothing on the breakout uses those socket pins |
+
+Wires to add:
+
+1. **SDA:** a jumper from the A3 header's S pin to the A4 pin of the two-pin A4/A5 header.
+2. **SCL:** a jumper from the A2 header's S pin to the A5 pin.
+3. **OE:** a jumper from the A1 header's S pin to the pin-10 header's S pin. Optional: without it the servos
+   stay powered between moves and may hum.
+4. **5 V:** from any V pin to the QT Py's 5V pin through a Schottky diode, band toward the QT Py, or to its BAT
+   pad.
+5. **3.3 V for the PCA9685:** take the Vcc wire out of the 6-pin servo cable and feed the PCA9685's VCC from the
+   QT Py's 3V pin. On the breakout, Vcc is 5 V, and the PCA9685 pulls I2C up to it; the ESP32 takes 3.3 V.
+
+Unplug the serial header and both I2C headers. RC input, if you use it, goes from the pin-9 header to the serial
+header's Tx pin (GPIO 18), with a 3.3 V signal. An image built before 2026-12-18 used other pins and drove GPIO 8:
+none was released, so build from this tree.
+
+#### Building, flashing and the mesh
 
 ```bash
 cp include/mesh_config.example.h include/mesh_config.h   # then fill it in (gitignored: it holds the mesh password)
@@ -501,8 +541,8 @@ both with the same version stamp and compares the two images byte for byte.
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
-error saying exactly that. The ESP32 image currently uses 97,776 B of RAM (29.8%) and 1,038,665 B of
-its 1,920 KB app slot (53.1%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+error saying exactly that. The ESP32 image currently uses 100,920 B of RAM (30.8%) and 1,055,249 B of
+its 1,920 KB app slot (53.7%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 **Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB
 mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, sent from the

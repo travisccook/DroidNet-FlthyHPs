@@ -66,31 +66,34 @@ narrower and noticeably shorter. Height is 5.7 mm before headers.
 
 ### Pin map (QT Py ESP32-S3)
 
+**Changed on 2026-12-18:** the QT Py goes into the Pro Mini socket of Ryan Sondgeroth's Flthy BreakOut v2.1
+instead of being wired to the PCA9685 by hand. Each pin is chosen by the socket pin it lands on. Guide and
+wiring: `docs/hardware/flthy-breakout-qtpy-socket.md` (traced from the board's Eagle file) and its diagram
+`docs/hardware/flthy-breakout-qtpy-socket.html`. The pins are in `src/board/pins_qtpys3.h`.
+
 GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_n4r2/pins_arduino.h`.
 
-| Function | Pin label | GPIO | Was on Pro Mini |
-|---|---|---|---|
-| I2C SDA → PCA9685 | SDA | 7 | A4 |
-| I2C SCL → PCA9685 | SCL | 6 | A5 |
-| Front jewel data | A0 | 18 | 2 |
-| Rear jewel data | A1 | 17 | 3 |
-| Top jewel data | A2 | 9 | 4 |
-| PCA9685 OE | A3 | 8 | 10 |
-| RC input (optional) | RX | 16 | 9 |
-| Spare | TX, MOSI, MISO, SCK | 5, 35, 37, 36 | — |
-| Status LED | onboard NeoPixel | 39 (power on 38) | 13 |
+| Function | Pin label | GPIO | Socket pin it lands on | Was on Pro Mini |
+|---|---|---|---|---|
+| Front jewel data | SDA | 7 | 2 | 2 |
+| Rear jewel data | SCL | 6 | 3 | 3 |
+| Top jewel data | TX | 5 | 4 | 4 |
+| I2C SDA → PCA9685 | MI | 37 | A3, jumper to A4 | A4 |
+| I2C SCL → PCA9685 | SCK | 36 | A2, jumper to A5 | A5 |
+| PCA9685 OE | RX | 16 | A1, jumper to 10 (optional) | 10 |
+| RC input (optional) | A0 | 18 | TX, jumper from 9 | 9 |
+| **Never driven** | A3 | 8 | GND | — |
+| Unused | A1, A2, MO | 17, 9, 35 | RX, RST, VCC | — |
+| Status LED | onboard NeoPixel | 39 (power on 38) | — | 13 |
 
-- None of these pins is a boot-strapping pin on the S3 (the strapping pins are 0, 3, 45 and 46), so any
-  exposed pin is safe.
-- **I2C uses the header SDA/SCL pins (`Wire`), not the STEMMA QT connector.** On this board the STEMMA QT
-  plug is a separate bus (`Wire1`, GPIO 41/40). The vendored `Servos` library builds
-  `Adafruit_PWMServoDriver(addr)`, which always uses `Wire`. I couldn't confirm that the Adafruit PCA9685
-  board (#815) has a STEMMA QT port, so it needs four jumper wires anyway. To use STEMMA QT later, add a
-  `TwoWire*` parameter to `Servos` and select `Wire1`.
-- **Alternative (2026-12-17, not built):** the QT Py in the Flthy BreakOut v2.1's Pro Mini socket, keeping the
-  breakout's jewel headers, power terminal and servo header. It needs a different pin map (jewels on GPIO 7, 6, 5;
-  I2C on 37/36 by two jumpers; GPIO 8 lands on ground and must never be driven) and the PCA9685's VCC moved to
-  3.3 V. See `docs/hardware/flthy-breakout-qtpy-socket.md`.
+- None of these pins is a boot-strapping pin on the S3 (the strapping pins are 0, 3, 45 and 46).
+- **GPIO 8 sits on a ground pin of the socket.** `pins_qtpys3.h` stops the build if any function is set to it.
+- **I2C is on MI/SCK, set with `Wire.setPins(37, 36)` before the bus starts.** The QT Py's own SDA/SCL pins
+  land on the jewel sockets. The vendored `Servos` library builds `Adafruit_PWMServoDriver(addr)`, which
+  always uses `Wire` and calls `Wire.begin()` itself; with the pins set first, that begin reuses them. The
+  STEMMA QT plug is a separate bus (`Wire1`, GPIO 41/40) and is not used.
+- The first pin map (jewels on A0–A2, OE on A3, RC on RX, I2C on SDA/SCL, all hand-wired) was never built
+  into a released image.
 
 ### Electrical
 
@@ -100,7 +103,8 @@ GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_n
   draws at most about 420 mA at full white, well inside the 1N4001's 1 A rating. A single shared diode
   would carry up to about 1.3 A and would need a 1N5400-class part.
 - **PCA9685 logic power (VCC) from the QT Py's 3V pin.** The board pulls I2C up to VCC, so VCC at 5 V
-  would put 5 V on the ESP32's pins. Servo power stays on the separate V+ terminal, as today.
+  would put 5 V on the ESP32's pins. On the breakout the servo header's Vcc is the 5 V rail, so that wire
+  comes out of the 6-pin cable. Servo power stays on the separate V+ terminal, as today.
 - **Board power.** Adafruit says that feeding the 5V pin from an outside supply needs a series diode,
   anode to supply and cathode to the 5V pin. Two cleaner options to check on the bench:
   - Use the BAT pads, which take 3–6 V and already have diode protection.
@@ -271,4 +275,5 @@ Decided 2026-12-12: the WCB firmware relay, over HoloLifter's Wi-Fi maintenance 
    its area. Note that this fork's AVR build (about 32.5 KB, for the Mega ADK) does not fit the Pro Mini's
    32 KB of flash, so the ESP32 env is the first build of this fork that targets the installed droid.
 4. Is RC input used? If not, drop it.
-5. Board power: BAT pads, USB-C, or 5V pin with a diode. Decide on the bench.
+5. Board power: BAT pads, USB-C, or 5V pin with a diode. Decide on the bench. (In the breakout socket the 5V pin
+   must not be fitted: it lands on RAW, the 5 V rail.)
