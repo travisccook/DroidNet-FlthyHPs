@@ -87,6 +87,10 @@ GPIO numbers are from the Arduino-ESP32 core's `variants/adafruit_qtpy_esp32s3_n
   `Adafruit_PWMServoDriver(addr)`, which always uses `Wire`. I couldn't confirm that the Adafruit PCA9685
   board (#815) has a STEMMA QT port, so it needs four jumper wires anyway. To use STEMMA QT later, add a
   `TwoWire*` parameter to `Servos` and select `Wire1`.
+- **Alternative (2026-12-17, not built):** the QT Py in the Flthy BreakOut v2.1's Pro Mini socket, keeping the
+  breakout's jewel headers, power terminal and servo header. It needs a different pin map (jewels on GPIO 7, 6, 5;
+  I2C on 37/36 by two jumpers; GPIO 8 lands on ground and must never be driven) and the PCA9685's VCC moved to
+  3.3 V. See `docs/hardware/flthy-breakout-qtpy-socket.md`.
 
 ### Electrical
 

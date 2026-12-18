@@ -481,7 +481,9 @@ board, commands come **only** over the WCB ESP-NOW mesh (through Greg Hulette's
 [WCB_Client](https://github.com/greghulette/WCBClient) library), so no serial line has to run to the
 holoprojectors. The jewels and the PCA9685 servo board connect as before. Design:
 `docs/superpowers/specs/2026-12-12-esp32-wcb-port-design.md`; wiring:
-`docs/hardware/qtpy-esp32s3-pinout.html`.
+`docs/hardware/qtpy-esp32s3-pinout.html`. An alternative, not built: the QT Py in the Pro Mini socket of the
+Flthy BreakOut v2.1, with its own pin map (`docs/hardware/flthy-breakout-qtpy-socket.md`). Today's image must
+not go in that socket.
 
 ```bash
 cp include/mesh_config.example.h include/mesh_config.h   # then fill it in (gitignored: it holds the mesh password)

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QT Py in the Flthy breakout</title>
+<meta name="claude:search" content="A wiring diagram of an Adafruit QT Py ESP32-S3 plugged into the Arduino Pro Mini socket of the Flthy BreakOut v2.1 holoprojector board, drawn top-down from the board's Eagle file. It shows which pins to fit, which to leave out, the jumper wires for I2C and OE, the 5 V and 3.3 V supply wires, the three NeoPixel jewels and the PCA9685 servo board. Also called a pinout, a retrofit diagram or a PCB overlay.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141118);--ink:light-dark(#17131c,#ece8f2);--soft:light-dark(#5b5466,#a9a1b5);--rule:light-dark(#e4dfea,#2c2633);
+--pcb:#4b2a73;--pad:#d8a842;--i2c:light-dark(#1f6fd1,#5aa2ff);--oe:light-dark(#6b7a8f,#9fb0c6);--p5:light-dark(#d1281f,#ff5a4f);--p3:light-dark(#d97706,#ffa431);--scl:light-dark(#0b8f7c,#3fd3bd);--fit:#22b35e;--no:light-dark(#d1281f,#ff5a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:800;margin:0 0 10px;letter-spacing:-.01em}
+h2{font-size:24px;line-height:1.15;margin:0 0 12px;font-weight:800}
+p{margin:0 0 12px;max-width:68ch}
+.lede{color:var(--soft);font-size:17px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+.scroll{overflow-x:auto}
+svg.board{display:block;width:100%;min-width:680px;height:auto}
+figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:80ch}
+.key{display:grid;gap:10px;margin:0 0 22px;padding:0;list-style:none;font-size:15px}
+.key li{display:flex;gap:10px;align-items:center}
+.key svg{flex:none}
+.side h3{font-size:16px;margin:0 0 6px}
+.side p{font-size:15px}
+.pcb{fill:var(--pcb)}.hole{fill:var(--bg);stroke:#c9a24a;stroke-width:.5}
+.pad{fill:var(--pad)}.drill{fill:#241536}
+.silk{fill:#f4eefb;font:600 1.3px Overpass,sans-serif}
+.sock{fill:#e7dcf5;font:600 1.15px 'Overpass Mono',monospace}
+.term{fill:#2f8f4e;stroke:#1d5e33;stroke-width:.3}
+.plug{fill:#232026;stroke:#000;stroke-width:.2}
+.cable{fill:none;stroke:#2b2730;stroke-width:1.3;stroke-linecap:round}
+:root[data-theme=dark] .cable{stroke:#6a6372}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .cable{stroke:#6a6372}}
+.jewel{fill:#1d2b22;stroke:#0f1712;stroke-width:.4}.led{fill:#e9f3ff;stroke:#9ab;stroke-width:.15}
+.qt{fill:#17171c;stroke:#000;stroke-width:.3;opacity:.93}
+.usb{fill:#c4c7cc;stroke:#7c8086;stroke-width:.25}
+.qtname{fill:#9aa0a8;font:600 1.25px Overpass,sans-serif}
+.qtl{fill:#fff;font:600 1.2px 'Overpass Mono',monospace}.arr{fill:#9aa0a8;font-weight:400}
+.plugout{fill:none;stroke:var(--soft);stroke-width:.3;stroke-dasharray:.9 .6}
+.fit{fill:var(--fit);stroke:#fff;stroke-width:.25}
+.nofit{fill:#17171c;stroke:var(--no);stroke-width:.35}.nofitx{stroke:var(--no);stroke-width:.35;stroke-linecap:round}
+.opt{fill:#17171c;stroke:#8d8d96;stroke-width:.3}
+.halo{fill:none;stroke:var(--bg);stroke-width:1.1;opacity:.85}
+.w{fill:none;stroke-width:.5;stroke-linecap:round}
+.w.i2c{stroke:var(--i2c)}.w.scl{stroke:var(--scl)}.call.scl{fill:var(--scl);font-weight:700}.w.oe{stroke:var(--oe);stroke-dasharray:1 .7}.w.p5{stroke:var(--p5)}.w.p3{stroke:var(--p3)}
+.ring{fill:none;stroke-width:.4}.ring.i2c{stroke:var(--i2c)}.ring.scl{stroke:var(--scl)}.ring.oe{stroke:var(--oe)}
+svg.zoom{display:block;width:100%;min-width:520px;height:auto}
+.edge{stroke:var(--soft);stroke-width:.15;stroke-dasharray:.5 .4}
+.trace{stroke:#9b7fd0;stroke-width:.35;stroke-dasharray:.35 .3;opacity:.9}
+.halo2{fill:none;stroke:var(--bg);stroke-width:.9}
+.w2{fill:none;stroke-width:.42;stroke-linejoin:round;stroke-linecap:round}.w2.i2c{stroke:var(--i2c)}.w2.scl{stroke:var(--scl)}.w2.oe{stroke:var(--oe);stroke-dasharray:.8 .5}
+.zl{fill:var(--soft);font:400 .85px Overpass,sans-serif}
+.zsilk{fill:#e7dcf5;font:600 .8px 'Overpass Mono',monospace}
+.zrow{fill:var(--ink);font:600 .9px 'Overpass Mono',monospace}
+.ztag{font:700 .9px Overpass,sans-serif}.ztag.i2c{fill:var(--i2c)}.ztag.scl{fill:var(--scl)}.ztag.oe{fill:var(--oe)}
+.qtl2{fill:#fff;font:600 .85px 'Overpass Mono',monospace}
+.oe h3{font-size:17px;margin:18px 0 6px}
+.diode{fill:#202020}.dbar{stroke:#ddd;stroke-width:.4}
+.pca{fill:#1f4f8f}.pcal{fill:#e8f0ff;font:600 1.15px 'Overpass Mono',monospace}.pcan{fill:#e8f0ff;font:700 1.5px Overpass,sans-serif}
+.srv{fill:#141414;stroke:#555;stroke-width:.15}
+.cab{stroke:#77707f;stroke-width:.45}.cabv{stroke:var(--p5)}
+.cut{stroke:var(--no);stroke-width:.45;stroke-linecap:round}
+.call{fill:var(--ink);font:400 1.55px Overpass,sans-serif}
+.call.i2c{fill:var(--i2c);font-weight:700}.call.oe{fill:var(--oe);font-weight:700}.call.p5{fill:var(--p5);font-weight:700}.call.p3{fill:var(--p3);font-weight:700}
+.call.silkc{fill:#f4eefb;font:600 1.2px Overpass,sans-serif}.call.cutl{fill:var(--no);font-weight:700}.call.warn{fill:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.m{font-family:'Overpass Mono',monospace;white-space:nowrap}
+.s{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.s.yes{background:var(--fit)}.s.no{background:var(--no)}.s.opt{border:2px solid #8d8d96}
+ol.steps{margin:0;padding-left:22px}ol.steps li{margin-bottom:10px;max-width:68ch}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:4px;margin-right:6px}
+.alt{background:light-dark(#f6f2fa,#1c1822)}
+pre{background:light-dark(#f1ecf6,#0e0c12);padding:14px 16px;border-radius:8px;font:14px/1.5 'Overpass Mono',monospace;margin:0}
+.codehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--i2c);outline-offset:2px}
+.note{font-size:14px;color:var(--soft)}
+a{color:var(--i2c)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>A QT Py ESP32-S3 in the Flthy BreakOut socket</h1>
+<p class="lede">Ten of the QT Py's fourteen pins can go into the Pro Mini socket. The rest is three short jumpers, a 5 V wire with a diode, and the PCA9685's logic moved to 3.3 V. Drawn to scale from the v2.1 Eagle board file, top view, screw terminal at the top. Nothing here has been built.</p>
+<div class="hero">
+<figure>
+<div class="scroll">
+<svg class="board" viewBox="-34 -10 114 94" role="img" aria-label="Top view of the Flthy BreakOut v2.1 with a QT Py ESP32-S3 in the top seven positions of each Pro Mini socket row. Jewels plug into the D2, D3 and D4 headers. Blue jumpers join the A3 and A2 headers to A4 and A5, a dashed jumper joins A1 to D10, a red wire brings 5 V through a diode to the QT Py's 5V pin, and an orange wire takes 3.3 V from the QT Py to the PCA9685's VCC in place of the cut Vcc wire.">
+<rect class="pcb" x="0" y="0" width="40.18" height="52.42" rx="2.54"/>
+<circle class="hole" cx="4.39" cy="48.53" r="1.4"/>
+<circle class="hole" cx="36.05" cy="48.53" r="1.4"/>
+<circle class="hole" cx="4.37" cy="4.28" r="1.4"/>
+<circle class="hole" cx="35.79" cy="4.22" r="1.4"/>
+<text class="silk" x="19.5" y="37.4" text-anchor="middle">Flthy BreakOut v2.1</text>
+<rect class="term" x="9.2" y="2.4" width="10.1" height="7.2" rx=".4"/>
+<circle class="pad" cx="12.54" cy="42.26" r=".85"/><circle class="drill" cx="12.54" cy="42.26" r=".4"/>
+<circle class="pad" cx="12.54" cy="39.72" r=".85"/><circle class="drill" cx="12.54" cy="39.72" r=".4"/>
+<circle class="pad" cx="12.54" cy="37.18" r=".85"/><circle class="drill" cx="12.54" cy="37.18" r=".4"/>
+<circle class="pad" cx="12.54" cy="34.64" r=".85"/><circle class="drill" cx="12.54" cy="34.64" r=".4"/>
+<circle class="pad" cx="12.54" cy="32.1" r=".85"/><circle class="drill" cx="12.54" cy="32.1" r=".4"/>
+<circle class="pad" cx="12.54" cy="29.56" r=".85"/><circle class="drill" cx="12.54" cy="29.56" r=".4"/>
+<circle class="pad" cx="12.54" cy="27.02" r=".85"/><circle class="drill" cx="12.54" cy="27.02" r=".4"/>
+<circle class="pad" cx="12.54" cy="24.48" r=".85"/><circle class="drill" cx="12.54" cy="24.48" r=".4"/>
+<circle class="pad" cx="12.54" cy="21.94" r=".85"/><circle class="drill" cx="12.54" cy="21.94" r=".4"/>
+<circle class="pad" cx="12.54" cy="19.4" r=".85"/><circle class="drill" cx="12.54" cy="19.4" r=".4"/>
+<circle class="pad" cx="12.54" cy="16.86" r=".85"/><circle class="drill" cx="12.54" cy="16.86" r=".4"/>
+<circle class="pad" cx="12.54" cy="14.32" r=".85"/><circle class="drill" cx="12.54" cy="14.32" r=".4"/>
+<circle class="pad" cx="27.78" cy="14.32" r=".85"/><circle class="drill" cx="27.78" cy="14.32" r=".4"/>
+<circle class="pad" cx="27.78" cy="16.86" r=".85"/><circle class="drill" cx="27.78" cy="16.86" r=".4"/>
+<circle class="pad" cx="27.78" cy="19.4" r=".85"/><circle class="drill" cx="27.78" cy="19.4" r=".4"/>
+<circle class="pad" cx="27.78" cy="21.94" r=".85"/><circle class="drill" cx="27.78" cy="21.94" r=".4"/>
+<circle class="pad" cx="27.78" cy="24.48" r=".85"/><circle class="drill" cx="27.78" cy="24.48" r=".4"/>
+<circle class="pad" cx="27.78" cy="27.02" r=".85"/><circle class="drill" cx="27.78" cy="27.02" r=".4"/>
+<circle class="pad" cx="27.78" cy="29.56" r=".85"/><circle class="drill" cx="27.78" cy="29.56" r=".4"/>
+<circle class="pad" cx="27.78" cy="32.1" r=".85"/><circle class="drill" cx="27.78" cy="32.1" r=".4"/>
+<circle class="pad" cx="27.78" cy="34.64" r=".85"/><circle class="drill" cx="27.78" cy="34.64" r=".4"/>
+<circle class="pad" cx="27.78" cy="37.18" r=".85"/><circle class="drill" cx="27.78" cy="37.18" r=".4"/>
+<circle class="pad" cx="27.78" cy="39.72" r=".85"/><circle class="drill" cx="27.78" cy="39.72" r=".4"/>
+<circle class="pad" cx="27.78" cy="42.26" r=".85"/><circle class="drill" cx="27.78" cy="42.26" r=".4"/>
+<circle class="pad" cx="24.86" cy="25.62" r=".85"/><circle class="drill" cx="24.86" cy="25.62" r=".4"/>
+<circle class="pad" cx="24.86" cy="23.08" r=".85"/><circle class="drill" cx="24.86" cy="23.08" r=".4"/>
+<circle class="pad" cx="16.75" cy="5.96" r=".85"/><circle class="drill" cx="16.75" cy="5.96" r=".4"/>
+<circle class="pad" cx="11.75" cy="5.96" r=".85"/><circle class="drill" cx="11.75" cy="5.96" r=".4"/>
+<circle class="pad" cx="30.35" cy="4.57" r=".85"/><circle class="drill" cx="30.35" cy="4.57" r=".4"/>
+<circle class="pad" cx="27.81" cy="4.57" r=".85"/><circle class="drill" cx="27.81" cy="4.57" r=".4"/>
+<circle class="pad" cx="25.27" cy="4.57" r=".85"/><circle class="drill" cx="25.27" cy="4.57" r=".4"/>
+<circle class="pad" cx="22.73" cy="4.57" r=".85"/><circle class="drill" cx="22.73" cy="4.57" r=".4"/>
+<circle class="pad" cx="30.34" cy="7.15" r=".85"/><circle class="drill" cx="30.34" cy="7.15" r=".4"/>
+<circle class="pad" cx="27.8" cy="7.15" r=".85"/><circle class="drill" cx="27.8" cy="7.15" r=".4"/>
+<circle class="pad" cx="25.26" cy="7.15" r=".85"/><circle class="drill" cx="25.26" cy="7.15" r=".4"/>
+<circle class="pad" cx="22.72" cy="7.15" r=".85"/><circle class="drill" cx="22.72" cy="7.15" r=".4"/>
+<circle class="pad" cx="8.22" cy="14.3" r=".85"/><circle class="drill" cx="8.22" cy="14.3" r=".4"/>
+<circle class="pad" cx="5.68" cy="14.3" r=".85"/><circle class="drill" cx="5.68" cy="14.3" r=".4"/>
+<circle class="pad" cx="3.14" cy="14.3" r=".85"/><circle class="drill" cx="3.14" cy="14.3" r=".4"/>
+<circle class="pad" cx="3.23" cy="42.22" r=".85"/><circle class="drill" cx="3.23" cy="42.22" r=".4"/>
+<circle class="pad" cx="3.23" cy="39.68" r=".85"/><circle class="drill" cx="3.23" cy="39.68" r=".4"/>
+<circle class="pad" cx="3.23" cy="37.14" r=".85"/><circle class="drill" cx="3.23" cy="37.14" r=".4"/>
+<circle class="pad" cx="3.23" cy="34.6" r=".85"/><circle class="drill" cx="3.23" cy="34.6" r=".4"/>
+<circle class="pad" cx="3.23" cy="32.06" r=".85"/><circle class="drill" cx="3.23" cy="32.06" r=".4"/>
+<circle class="pad" cx="3.23" cy="29.52" r=".85"/><circle class="drill" cx="3.23" cy="29.52" r=".4"/>
+<circle class="pad" cx="3.23" cy="26.98" r=".85"/><circle class="drill" cx="3.23" cy="26.98" r=".4"/>
+<circle class="pad" cx="3.23" cy="24.44" r=".85"/><circle class="drill" cx="3.23" cy="24.44" r=".4"/>
+<circle class="pad" cx="5.77" cy="42.24" r=".85"/><circle class="drill" cx="5.77" cy="42.24" r=".4"/>
+<circle class="pad" cx="5.77" cy="39.7" r=".85"/><circle class="drill" cx="5.77" cy="39.7" r=".4"/>
+<circle class="pad" cx="5.77" cy="37.16" r=".85"/><circle class="drill" cx="5.77" cy="37.16" r=".4"/>
+<circle class="pad" cx="5.77" cy="34.62" r=".85"/><circle class="drill" cx="5.77" cy="34.62" r=".4"/>
+<circle class="pad" cx="5.77" cy="32.08" r=".85"/><circle class="drill" cx="5.77" cy="32.08" r=".4"/>
+<circle class="pad" cx="5.77" cy="29.54" r=".85"/><circle class="drill" cx="5.77" cy="29.54" r=".4"/>
+<circle class="pad" cx="5.77" cy="27.0" r=".85"/><circle class="drill" cx="5.77" cy="27.0" r=".4"/>
+<circle class="pad" cx="5.77" cy="24.46" r=".85"/><circle class="drill" cx="5.77" cy="24.46" r=".4"/>
+<circle class="pad" cx="8.3" cy="42.24" r=".85"/><circle class="drill" cx="8.3" cy="42.24" r=".4"/>
+<circle class="pad" cx="8.3" cy="39.7" r=".85"/><circle class="drill" cx="8.3" cy="39.7" r=".4"/>
+<circle class="pad" cx="8.3" cy="37.16" r=".85"/><circle class="drill" cx="8.3" cy="37.16" r=".4"/>
+<circle class="pad" cx="8.3" cy="34.62" r=".85"/><circle class="drill" cx="8.3" cy="34.62" r=".4"/>
+<circle class="pad" cx="8.3" cy="32.08" r=".85"/><circle class="drill" cx="8.3" cy="32.08" r=".4"/>
+<circle class="pad" cx="8.3" cy="29.54" r=".85"/><circle class="drill" cx="8.3" cy="29.54" r=".4"/>
+<circle class="pad" cx="8.3" cy="27.0" r=".85"/><circle class="drill" cx="8.3" cy="27.0" r=".4"/>
+<circle class="pad" cx="8.3" cy="24.46" r=".85"/><circle class="drill" cx="8.3" cy="24.46" r=".4"/>
+<circle class="pad" cx="37.08" cy="42.25" r=".85"/><circle class="drill" cx="37.08" cy="42.25" r=".4"/>
+<circle class="pad" cx="37.08" cy="39.71" r=".85"/><circle class="drill" cx="37.08" cy="39.71" r=".4"/>
+<circle class="pad" cx="37.08" cy="37.17" r=".85"/><circle class="drill" cx="37.08" cy="37.17" r=".4"/>
+<circle class="pad" cx="37.08" cy="34.63" r=".85"/><circle class="drill" cx="37.08" cy="34.63" r=".4"/>
+<circle class="pad" cx="34.54" cy="42.26" r=".85"/><circle class="drill" cx="34.54" cy="42.26" r=".4"/>
+<circle class="pad" cx="34.54" cy="39.72" r=".85"/><circle class="drill" cx="34.54" cy="39.72" r=".4"/>
+<circle class="pad" cx="34.54" cy="37.18" r=".85"/><circle class="drill" cx="34.54" cy="37.18" r=".4"/>
+<circle class="pad" cx="34.54" cy="34.64" r=".85"/><circle class="drill" cx="34.54" cy="34.64" r=".4"/>
+<circle class="pad" cx="31.99" cy="42.26" r=".85"/><circle class="drill" cx="31.99" cy="42.26" r=".4"/>
+<circle class="pad" cx="31.99" cy="39.72" r=".85"/><circle class="drill" cx="31.99" cy="39.72" r=".4"/>
+<circle class="pad" cx="31.99" cy="37.18" r=".85"/><circle class="drill" cx="31.99" cy="37.18" r=".4"/>
+<circle class="pad" cx="31.99" cy="34.64" r=".85"/><circle class="drill" cx="31.99" cy="34.64" r=".4"/>
+<circle class="pad" cx="34.54" cy="26.51" r=".85"/><circle class="drill" cx="34.54" cy="26.51" r=".4"/>
+<circle class="pad" cx="34.54" cy="23.97" r=".85"/><circle class="drill" cx="34.54" cy="23.97" r=".4"/>
+<circle class="pad" cx="34.54" cy="21.43" r=".85"/><circle class="drill" cx="34.54" cy="21.43" r=".4"/>
+<circle class="pad" cx="34.54" cy="18.89" r=".85"/><circle class="drill" cx="34.54" cy="18.89" r=".4"/>
+<circle class="pad" cx="37.08" cy="26.5" r=".85"/><circle class="drill" cx="37.08" cy="26.5" r=".4"/>
+<circle class="pad" cx="37.08" cy="23.96" r=".85"/><circle class="drill" cx="37.08" cy="23.96" r=".4"/>
+<circle class="pad" cx="37.08" cy="21.42" r=".85"/><circle class="drill" cx="37.08" cy="21.42" r=".4"/>
+<circle class="pad" cx="37.08" cy="18.88" r=".85"/><circle class="drill" cx="37.08" cy="18.88" r=".4"/>
+<circle class="pad" cx="32.0" cy="26.54" r=".85"/><circle class="drill" cx="32.0" cy="26.54" r=".4"/>
+<circle class="pad" cx="32.0" cy="24.0" r=".85"/><circle class="drill" cx="32.0" cy="24.0" r=".4"/>
+<circle class="pad" cx="32.0" cy="21.46" r=".85"/><circle class="drill" cx="32.0" cy="21.46" r=".4"/>
+<circle class="pad" cx="32.0" cy="18.92" r=".85"/><circle class="drill" cx="32.0" cy="18.92" r=".4"/>
+<circle class="pad" cx="15.05" cy="48.27" r=".85"/><circle class="drill" cx="15.05" cy="48.27" r=".4"/>
+<circle class="pad" cx="17.59" cy="48.27" r=".85"/><circle class="drill" cx="17.59" cy="48.27" r=".4"/>
+<circle class="pad" cx="20.13" cy="48.27" r=".85"/><circle class="drill" cx="20.13" cy="48.27" r=".4"/>
+<circle class="pad" cx="22.67" cy="48.27" r=".85"/><circle class="drill" cx="22.67" cy="48.27" r=".4"/>
+<circle class="pad" cx="25.21" cy="48.27" r=".85"/><circle class="drill" cx="25.21" cy="48.27" r=".4"/>
+<circle class="pad" cx="27.75" cy="48.27" r=".85"/><circle class="drill" cx="27.75" cy="48.27" r=".4"/>
+<circle class="pad" cx="22.69" cy="42.3" r=".85"/><circle class="drill" cx="22.69" cy="42.3" r=".4"/>
+<circle class="pad" cx="25.23" cy="42.3" r=".85"/><circle class="drill" cx="25.23" cy="42.3" r=".4"/>
+<text class="silk" x="11.75" y="10.16" text-anchor="middle">+</text>
+<text class="silk" x="16.75" y="10.16" text-anchor="middle">−</text>
+<text class="silk" x="5.77" y="22.7" text-anchor="middle"><tspan x="3.23">G</tspan><tspan x="5.77">V</tspan><tspan x="8.3">S</tspan></text>
+<text class="sock" x="11.2" y="42.71" text-anchor="end">9</text>
+<text class="sock" x="11.2" y="40.17" text-anchor="end">8</text>
+<text class="sock" x="11.2" y="37.63" text-anchor="end">7</text>
+<text class="sock" x="11.2" y="35.09" text-anchor="end">6</text>
+<text class="sock" x="11.2" y="32.550000000000004" text-anchor="end">5</text>
+<text class="sock" x="29.2" y="32.550000000000004">A0</text>
+<text class="sock" x="29.2" y="35.09">13</text>
+<text class="sock" x="29.2" y="37.63">12</text>
+<text class="sock" x="29.2" y="40.17">11</text>
+<text class="sock" x="29.2" y="42.71">10</text>
+<text class="sock" x="38.4" y="19.37">A3</text>
+<text class="sock" x="38.4" y="21.91">A2</text>
+<text class="sock" x="38.4" y="24.45">A1</text>
+<text class="sock" x="38.4" y="26.99">A0</text>
+<text class="sock" x="38.4" y="42.71">10</text>
+<text class="sock" x="38.4" y="40.17">11</text>
+<text class="sock" x="38.4" y="37.63">12</text>
+<text class="sock" x="38.4" y="35.09">13</text>
+<text class="sock" x="22.69" y="40.9" text-anchor="middle">A4</text>
+<text class="sock" x="25.23" y="40.9" text-anchor="middle">A5</text>
+<text class="sock" x="15.05" y="46.870000000000005" text-anchor="middle">G</text>
+<text class="sock" x="17.59" y="46.870000000000005" text-anchor="middle">OE</text>
+<text class="sock" x="20.13" y="46.870000000000005" text-anchor="middle">C</text>
+<text class="sock" x="22.67" y="46.870000000000005" text-anchor="middle">D</text>
+<text class="sock" x="25.21" y="46.870000000000005" text-anchor="middle">Vcc</text>
+<text class="sock" x="27.75" y="46.870000000000005" text-anchor="middle">V</text>
+<path class="cable" d="M2 24.46 C -6 24.46, -6 13, -14 13"/>
+<rect class="plug" x="2" y="23.41" width="7.5" height="2.1" rx=".35"/>
+<g transform="translate(-20 13)"><circle class="jewel" r="5.4"/>
+<rect class="led" x="-0.8" y="-0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-0.8" y="-4.0" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="1.97" y="-2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="1.97" y="0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-0.8" y="2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-3.5700000000000003" y="0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-3.5700000000000003" y="-2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+</g>
+<text class="call" x="-20" y="20.6" text-anchor="middle"><tspan font-weight="700">Front jewel</tspan> · D2 · GPIO 7</text>
+<path class="cable" d="M2 27.0 C -6 27.0, -6 27, -14 27"/>
+<rect class="plug" x="2" y="25.95" width="7.5" height="2.1" rx=".35"/>
+<g transform="translate(-20 27)"><circle class="jewel" r="5.4"/>
+<rect class="led" x="-0.8" y="-0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-0.8" y="-4.0" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="1.97" y="-2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="1.97" y="0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-0.8" y="2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-3.5700000000000003" y="0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-3.5700000000000003" y="-2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+</g>
+<text class="call" x="-20" y="34.6" text-anchor="middle"><tspan font-weight="700">Rear jewel</tspan> · D3 · GPIO 6</text>
+<path class="cable" d="M2 29.54 C -6 29.54, -6 41, -14 41"/>
+<rect class="plug" x="2" y="28.49" width="7.5" height="2.1" rx=".35"/>
+<g transform="translate(-20 41)"><circle class="jewel" r="5.4"/>
+<rect class="led" x="-0.8" y="-0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-0.8" y="-4.0" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="1.97" y="-2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="1.97" y="0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-0.8" y="2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-3.5700000000000003" y="0.8" width="1.6" height="1.6" rx=".2"/>
+<rect class="led" x="-3.5700000000000003" y="-2.4000000000000004" width="1.6" height="1.6" rx=".2"/>
+</g>
+<text class="call" x="-20" y="48.6" text-anchor="middle"><tspan font-weight="700">Top jewel</tspan> · D4 · GPIO 5</text>
+<path class="plugout" d="M15.4 11.1 V-6 H24.9 V11.1"/>
+<text class="call warn" x="20.16" y="-7.2" text-anchor="middle">USB-C plug: check it clears</text>
+<rect class="qt" x="11.26" y="11.14" width="17.8" height="21.6" rx="1.2"/>
+<rect class="usb" x="15.7" y="10.6" width="8.9" height="3.4" rx="1.3"/>
+<text class="qtname" x="20.16" y="32.0" text-anchor="middle">QT Py ESP32-S3</text>
+<circle class="opt" cx="12.54" cy="14.32" r="1.0"/>
+<text class="qtl" x="13.8" y="14.77">A0·18</text><text class="sock" x="11.0" y="14.77" text-anchor="end">TX</text>
+<circle class="opt" cx="12.54" cy="16.86" r="1.0"/>
+<text class="qtl" x="13.8" y="17.31">A1·17</text><text class="sock" x="11.0" y="17.31" text-anchor="end">RX</text>
+<circle class="opt" cx="12.54" cy="19.4" r="1.0"/>
+<text class="qtl" x="13.8" y="19.849999999999998">A2·9</text><text class="sock" x="11.0" y="19.849999999999998" text-anchor="end">RST</text>
+<circle class="nofit" cx="12.54" cy="21.94" r="1.05"/><path class="nofitx" d="M11.84 21.240000000000002 L13.239999999999998 22.64 M13.239999999999998 21.240000000000002 L11.84 22.64"/>
+<text class="qtl" x="13.8" y="22.39">A3·8</text><text class="sock" x="11.0" y="22.39" text-anchor="end">GND</text>
+<circle class="fit" cx="12.54" cy="24.48" r="1.05"/>
+<text class="qtl" x="13.8" y="24.93">SDA·7</text><text class="sock" x="11.0" y="24.93" text-anchor="end">D2</text>
+<circle class="fit" cx="12.54" cy="27.02" r="1.05"/>
+<text class="qtl" x="13.8" y="27.47">SCL·6</text><text class="sock" x="11.0" y="27.47" text-anchor="end">D3</text>
+<circle class="fit" cx="12.54" cy="29.56" r="1.05"/>
+<text class="qtl" x="13.8" y="30.009999999999998">TX·5</text><text class="sock" x="11.0" y="30.009999999999998" text-anchor="end">D4</text>
+<circle class="nofit" cx="27.78" cy="14.32" r="1.05"/><path class="nofitx" d="M27.080000000000002 13.620000000000001 L28.48 15.02 M28.48 13.620000000000001 L27.080000000000002 15.02"/>
+<text class="qtl" x="26.5" y="14.77" text-anchor="end">5V</text><text class="sock" x="29.3" y="14.77">RAW</text>
+<circle class="fit" cx="27.78" cy="16.86" r="1.05"/>
+<text class="qtl" x="26.5" y="17.31" text-anchor="end">GND</text><text class="sock" x="29.3" y="17.31">GND</text>
+<circle class="opt" cx="27.78" cy="19.4" r="1.0"/>
+<text class="qtl" x="26.5" y="19.849999999999998" text-anchor="end">3V</text><text class="sock" x="29.3" y="19.849999999999998">RST</text>
+<circle class="opt" cx="27.78" cy="21.94" r="1.0"/>
+<text class="qtl" x="26.5" y="22.39" text-anchor="end">MO·35</text><text class="sock" x="29.3" y="22.39">VCC</text>
+<circle class="fit" cx="27.78" cy="24.48" r="1.05"/>
+<text class="qtl" x="26.5" y="24.93" text-anchor="end">MI·37</text><text class="sock" x="29.3" y="24.93">A3</text>
+<circle class="fit" cx="27.78" cy="27.02" r="1.05"/>
+<text class="qtl" x="26.5" y="27.47" text-anchor="end">SCK·36</text><text class="sock" x="29.3" y="27.47">A2</text>
+<circle class="fit" cx="27.78" cy="29.56" r="1.05"/>
+<text class="qtl" x="26.5" y="30.009999999999998" text-anchor="end">RX·16</text><text class="sock" x="29.3" y="30.009999999999998">A1</text>
+<path class="halo" d="M32.0 24.0 C 42.5 25, 42.5 39, 31.99 42.26"/><path class="w oe" d="M32.0 24.0 C 42.5 25, 42.5 39, 31.99 42.26"/>
+<path class="halo" d="M32.0 21.46 C 46 18, 46 47, 25.23 42.3"/><path class="w scl" d="M32.0 21.46 C 46 18, 46 47, 25.23 42.3"/>
+<path class="halo" d="M32.0 18.92 C 50 13, 50 50, 22.69 42.3"/><path class="w i2c" d="M32.0 18.92 C 50 13, 50 50, 22.69 42.3"/>
+<circle class="ring i2c" cx="32.0" cy="18.92" r="1.3"/><circle class="ring i2c" cx="22.69" cy="42.3" r="1.3"/>
+<circle class="ring scl" cx="32.0" cy="21.46" r="1.3"/><circle class="ring scl" cx="25.23" cy="42.3" r="1.3"/>
+<circle class="ring oe" cx="32.0" cy="24.0" r="1.3"/><circle class="ring oe" cx="31.99" cy="42.26" r="1.3"/>
+<path class="halo" d="M34.54 18.89 V 9.6 H27.78 V14.32"/><path class="w p5" d="M34.54 18.89 V 9.6 H27.78 V14.32"/>
+<path class="diode" d="M33.2 8.4 V10.8 L30.9 9.6 Z"/><path class="dbar" d="M30.8 8.3 V10.9"/>
+<rect class="pca" x="9" y="66" width="44" height="17" rx="1.2"/>
+<path class="cab " d="M15.05 48.27 V68"/>
+<circle class="pad" cx="15.05" cy="68" r=".85"/><circle class="drill" cx="15.05" cy="68" r=".4"/>
+<text class="pcal" x="15.05" y="70.9" text-anchor="middle">GND</text>
+<path class="cab " d="M17.59 48.27 V68"/>
+<circle class="pad" cx="17.59" cy="68" r=".85"/><circle class="drill" cx="17.59" cy="68" r=".4"/>
+<text class="pcal" x="17.59" y="70.9" text-anchor="middle">OE</text>
+<path class="cab " d="M20.13 48.27 V68"/>
+<circle class="pad" cx="20.13" cy="68" r=".85"/><circle class="drill" cx="20.13" cy="68" r=".4"/>
+<text class="pcal" x="20.13" y="70.9" text-anchor="middle">SCL</text>
+<path class="cab " d="M22.67 48.27 V68"/>
+<circle class="pad" cx="22.67" cy="68" r=".85"/><circle class="drill" cx="22.67" cy="68" r=".4"/>
+<text class="pcal" x="22.67" y="70.9" text-anchor="middle">SDA</text>
+<path class="cab" d="M25.21 48.27 V57.2"/><path class="cut" d="M24.11 57.4 L26.310000000000002 59.6 M26.310000000000002 57.4 L24.11 59.6"/>
+<circle class="pad" cx="25.21" cy="68" r=".85"/><circle class="drill" cx="25.21" cy="68" r=".4"/>
+<text class="pcal" x="25.21" y="70.9" text-anchor="middle">VCC</text>
+<path class="cab cabv" d="M27.75 48.27 V68"/>
+<circle class="pad" cx="27.75" cy="68" r=".85"/><circle class="drill" cx="27.75" cy="68" r=".4"/>
+<text class="pcal" x="27.75" y="70.9" text-anchor="middle">V+</text>
+<rect class="srv" x="33.0" y="68" width="2" height="6" rx=".3"/>
+<rect class="srv" x="35.6" y="68" width="2" height="6" rx=".3"/>
+<rect class="srv" x="38.2" y="68" width="2" height="6" rx=".3"/>
+<rect class="srv" x="40.8" y="68" width="2" height="6" rx=".3"/>
+<rect class="srv" x="43.4" y="68" width="2" height="6" rx=".3"/>
+<rect class="srv" x="46.0" y="68" width="2" height="6" rx=".3"/>
+<text class="pcal" x="40.8" y="76.3" text-anchor="middle">servos 0–5</text>
+<text class="pcan" x="31" y="80.6" text-anchor="middle">PCA9685 servo board (Adafruit #815)</text>
+<path class="halo" d="M27.78 19.4 C 66 16, 66 64, 25.21 68"/><path class="w p3" d="M27.78 19.4 C 66 16, 66 64, 25.21 68"/>
+<text class="call i2c" x="51.5" y="12.8">SDA jumper: A3 → A4</text>
+<text class="call scl" x="51.5" y="15.6">SCL jumper: A2 → A5</text>
+<text class="call oe" x="51.5" y="18.4">OE jumper (optional): A1 → 10</text>
+<text class="call p5" x="41.5" y="8.4">5 V through a diode,</text>
+<text class="call p5" x="41.5" y="11.0">band toward the QT Py</text>
+<text class="call p3" x="59.5" y="41">3.3 V: QT Py 3V</text>
+<text class="call p3" x="59.5" y="43.6">→ PCA9685 VCC</text>
+<text class="call cutl" x="27.4" y="59.2">Vcc wire cut</text>
+<text class="call " x="-1" y="6.6" text-anchor="end">5 V in</text>
+<text class="call silkc" x="5.7" y="11.9" text-anchor="middle">Serial: unplug</text>
+<text class="call " x="41.5" y="4.0">I2C headers: leave empty</text>
+</svg>
+</div>
+<figcaption>Pad positions come from the board file, so the QT Py's outline, the USB-C end and the headers are where they really sit. The QT Py rides up on its header pins, so its USB-C plug passes over the screw terminal and the I2C headers. Whether it clears them is a bench check. Inside the QT Py are its pin names and GPIO numbers; just outside each pin is the socket pin it lands on.</figcaption>
+</figure>
+<aside class="side">
+<ul class="key">
+<li><svg width="18" height="18" viewBox="-1.3 -1.3 2.6 2.6"><circle class="fit" r="1.05"/></svg>Fit this pin: it carries a signal</li>
+<li><svg width="18" height="18" viewBox="-1.3 -1.3 2.6 2.6"><circle class="opt" r="1.0"/></svg>May fit to hold the board: the socket pin under it goes nowhere, or the serial cable is unplugged</li>
+<li><svg width="18" height="18" viewBox="-1.3 -1.3 2.6 2.6"><circle class="nofit" r="1.05"/><path class="nofitx" d="M-.7 -.7 L.7 .7 M.7 -.7 L-.7 .7"/></svg>Leave the pin out</li>
+</ul>
+<h3>Why two pins stay out</h3>
+<p><b>5V → RAW.</b> On this board RAW is the 5 V rail itself, straight from the screw terminal. Fitted, a USB cable on the QT Py would feed the whole droid's 5 V. The 5 V comes in by a wire with a diode instead.</p>
+<p><b>A3 (GPIO 8) → GND.</b> Today's ESP32 build drives GPIO 8 as OE. In this socket that would short it to ground.</p>
+<h3>Why the PCA9685 needs 3.3 V</h3>
+<p>The servo header's Vcc is the 5 V rail, and the PCA9685 board pulls SDA and SCL up to its Vcc. That would put 5 V on the ESP32's pins, which take 3.3 V. Fed from the QT Py's 3V pin, it pulls them up to 3.3 V. Servo power on V+ stays at 5 V.</p>
+</aside>
+</div>
+</div></section>
+
+
+<section class="band" id="jumpers"><div class="wrap cols">
+<figure>
+<h2>The three jumpers, close up</h2>
+<div class="scroll">
+<svg class="zoom" viewBox="14 -1 41 33.5" role="img" aria-label="Close-up of the lower right of the breakout. The SDA jumper runs from the S pin of the A3 row of the analog header to the A4 pin of the two-pin A4/A5 header. The SCL jumper runs from the S pin of the A2 row to the A5 pin. The dashed OE jumper runs from the S pin of the A1 row down to the S pin of the 10 row of the digital header.">
+<rect class="pcb" x="14" y="0" width="26.18" height="31.5"/>
+<path class="edge" d="M40.18 0 V31.5"/>
+<rect class="qt" x="14" y="0.0" width="15.06" height="18.33" rx=".9"/>
+<text class="qtname" x="21" y="17.4" text-anchor="middle">QT Py (bottom end)</text>
+<path class="trace" d="M27.78 10.07 L32.0 4.51"/>
+<path class="trace" d="M27.78 12.61 L32.0 7.05"/>
+<path class="trace" d="M27.78 15.15 L32.0 9.59"/>
+<path class="trace" d="M27.78 27.85 L31.99 27.85"/>
+<path class="trace" d="M27.78 17.69 L32.0 12.13"/>
+<path class="trace" d="M27.78 20.23 L31.99 20.23"/>
+<path class="trace" d="M27.78 22.77 L31.99 22.77"/>
+<path class="trace" d="M27.78 25.31 L31.99 25.31"/>
+<circle class="pad" cx="27.78" cy="2.45" r=".85"/><circle class="drill" cx="27.78" cy="2.45" r=".4"/>
+<circle class="pad" cx="27.78" cy="4.99" r=".85"/><circle class="drill" cx="27.78" cy="4.99" r=".4"/>
+<circle class="pad" cx="27.78" cy="7.53" r=".85"/><circle class="drill" cx="27.78" cy="7.53" r=".4"/>
+<circle class="pad" cx="27.78" cy="10.07" r=".85"/><circle class="drill" cx="27.78" cy="10.07" r=".4"/>
+<circle class="pad" cx="27.78" cy="12.61" r=".85"/><circle class="drill" cx="27.78" cy="12.61" r=".4"/>
+<circle class="pad" cx="27.78" cy="15.15" r=".85"/><circle class="drill" cx="27.78" cy="15.15" r=".4"/>
+<circle class="pad" cx="27.78" cy="17.69" r=".85"/><circle class="drill" cx="27.78" cy="17.69" r=".4"/>
+<circle class="pad" cx="27.78" cy="20.23" r=".85"/><circle class="drill" cx="27.78" cy="20.23" r=".4"/>
+<circle class="pad" cx="27.78" cy="22.77" r=".85"/><circle class="drill" cx="27.78" cy="22.77" r=".4"/>
+<circle class="pad" cx="27.78" cy="25.31" r=".85"/><circle class="drill" cx="27.78" cy="25.31" r=".4"/>
+<circle class="pad" cx="27.78" cy="27.85" r=".85"/><circle class="drill" cx="27.78" cy="27.85" r=".4"/>
+<circle class="pad" cx="37.08" cy="27.84" r=".85"/><circle class="drill" cx="37.08" cy="27.84" r=".4"/>
+<circle class="pad" cx="37.08" cy="25.3" r=".85"/><circle class="drill" cx="37.08" cy="25.3" r=".4"/>
+<circle class="pad" cx="37.08" cy="22.76" r=".85"/><circle class="drill" cx="37.08" cy="22.76" r=".4"/>
+<circle class="pad" cx="37.08" cy="20.22" r=".85"/><circle class="drill" cx="37.08" cy="20.22" r=".4"/>
+<circle class="pad" cx="34.54" cy="27.85" r=".85"/><circle class="drill" cx="34.54" cy="27.85" r=".4"/>
+<circle class="pad" cx="34.54" cy="25.31" r=".85"/><circle class="drill" cx="34.54" cy="25.31" r=".4"/>
+<circle class="pad" cx="34.54" cy="22.77" r=".85"/><circle class="drill" cx="34.54" cy="22.77" r=".4"/>
+<circle class="pad" cx="34.54" cy="20.23" r=".85"/><circle class="drill" cx="34.54" cy="20.23" r=".4"/>
+<circle class="pad" cx="31.99" cy="27.85" r=".85"/><circle class="drill" cx="31.99" cy="27.85" r=".4"/>
+<circle class="pad" cx="31.99" cy="25.31" r=".85"/><circle class="drill" cx="31.99" cy="25.31" r=".4"/>
+<circle class="pad" cx="31.99" cy="22.77" r=".85"/><circle class="drill" cx="31.99" cy="22.77" r=".4"/>
+<circle class="pad" cx="31.99" cy="20.23" r=".85"/><circle class="drill" cx="31.99" cy="20.23" r=".4"/>
+<circle class="pad" cx="34.54" cy="12.1" r=".85"/><circle class="drill" cx="34.54" cy="12.1" r=".4"/>
+<circle class="pad" cx="34.54" cy="9.56" r=".85"/><circle class="drill" cx="34.54" cy="9.56" r=".4"/>
+<circle class="pad" cx="34.54" cy="7.02" r=".85"/><circle class="drill" cx="34.54" cy="7.02" r=".4"/>
+<circle class="pad" cx="34.54" cy="4.48" r=".85"/><circle class="drill" cx="34.54" cy="4.48" r=".4"/>
+<circle class="pad" cx="37.08" cy="12.09" r=".85"/><circle class="drill" cx="37.08" cy="12.09" r=".4"/>
+<circle class="pad" cx="37.08" cy="9.55" r=".85"/><circle class="drill" cx="37.08" cy="9.55" r=".4"/>
+<circle class="pad" cx="37.08" cy="7.01" r=".85"/><circle class="drill" cx="37.08" cy="7.01" r=".4"/>
+<circle class="pad" cx="37.08" cy="4.47" r=".85"/><circle class="drill" cx="37.08" cy="4.47" r=".4"/>
+<circle class="pad" cx="32.0" cy="12.13" r=".85"/><circle class="drill" cx="32.0" cy="12.13" r=".4"/>
+<circle class="pad" cx="32.0" cy="9.59" r=".85"/><circle class="drill" cx="32.0" cy="9.59" r=".4"/>
+<circle class="pad" cx="32.0" cy="7.05" r=".85"/><circle class="drill" cx="32.0" cy="7.05" r=".4"/>
+<circle class="pad" cx="32.0" cy="4.51" r=".85"/><circle class="drill" cx="32.0" cy="4.51" r=".4"/>
+<circle class="pad" cx="22.69" cy="27.89" r=".85"/><circle class="drill" cx="22.69" cy="27.89" r=".4"/>
+<circle class="pad" cx="25.23" cy="27.89" r=".85"/><circle class="drill" cx="25.23" cy="27.89" r=".4"/>
+<circle class="fit" cx="27.78" cy="2.45" r="1.05"/>
+<text class="qtl2" x="26.4" y="2.75" text-anchor="end">GND</text>
+<circle class="opt" cx="27.78" cy="4.99" r="1.0"/>
+<text class="qtl2" x="26.4" y="5.29" text-anchor="end">3V</text>
+<circle class="opt" cx="27.78" cy="7.53" r="1.0"/>
+<text class="qtl2" x="26.4" y="7.83" text-anchor="end">MO·35</text>
+<circle class="fit" cx="27.78" cy="10.07" r="1.05"/>
+<text class="qtl2" x="26.4" y="10.370000000000001" text-anchor="end">MI·37</text>
+<circle class="fit" cx="27.78" cy="12.61" r="1.05"/>
+<text class="qtl2" x="26.4" y="12.91" text-anchor="end">SCK·36</text>
+<circle class="fit" cx="27.78" cy="15.15" r="1.05"/>
+<text class="qtl2" x="26.4" y="15.450000000000001" text-anchor="end">RX·16</text>
+<text class="zsilk" x="32" y="14.0" text-anchor="middle">S</text>
+<text class="zsilk" x="32" y="18.7" text-anchor="middle">S</text>
+<text class="zsilk" x="34.54" y="14.0" text-anchor="middle">V</text>
+<text class="zsilk" x="34.54" y="18.7" text-anchor="middle">V</text>
+<text class="zsilk" x="37.08" y="14.0" text-anchor="middle">G</text>
+<text class="zsilk" x="37.08" y="18.7" text-anchor="middle">G</text>
+<path class="halo2" d="M32 9.59 H30.05 V27.85 H31.99"/><path class="w2 oe" d="M32 9.59 H30.05 V27.85 H31.99"/>
+<path class="halo2" d="M32 7.05 H30.7 V2.0 H49 V29.2 H25.23 V27.89"/><path class="w2 scl" d="M32 7.05 H30.7 V2.0 H49 V29.2 H25.23 V27.89"/>
+<path class="halo2" d="M32 4.51 V1.2 H50.5 V30.4 H22.69 V27.89"/><path class="w2 i2c" d="M32 4.51 V1.2 H50.5 V30.4 H22.69 V27.89"/>
+<circle class="ring i2c" cx="32" cy="4.51" r="1.35"/>
+<circle class="ring i2c" cx="22.69" cy="27.89" r="1.35"/>
+<circle class="ring scl" cx="32" cy="7.05" r="1.35"/>
+<circle class="ring scl" cx="25.23" cy="27.89" r="1.35"/>
+<circle class="ring oe" cx="32" cy="9.59" r="1.35"/>
+<circle class="ring oe" cx="31.99" cy="27.85" r="1.35"/>
+<text class="zrow" x="38.6" y="4.81">A3</text>
+<text class="ztag i2c" x="40.9" y="4.81">SDA starts</text>
+<text class="zrow" x="38.6" y="7.35">A2</text>
+<text class="ztag scl" x="40.9" y="7.35">SCL starts</text>
+<text class="zrow" x="38.6" y="9.89">A1</text>
+<text class="ztag oe" x="40.9" y="9.89">OE starts</text>
+<text class="zrow" x="38.6" y="12.430000000000001">A0</text>
+<text class="zrow" x="38.6" y="20.53">13</text>
+<text class="zrow" x="38.6" y="23.07">12</text>
+<text class="zrow" x="38.6" y="25.61">11</text>
+<text class="zrow" x="38.6" y="28.150000000000002">10</text>
+<text class="ztag oe" x="40.9" y="28.150000000000002">OE ends</text>
+<text class="ztag i2c" x="22.69" y="25.7" text-anchor="middle">SDA</text><text class="ztag scl" x="25.23" y="25.7" text-anchor="middle">SCL</text>
+<text class="zl" x="22.69" y="24.3" text-anchor="middle">ends</text><text class="zl" x="25.23" y="24.3" text-anchor="middle">ends</text>
+<text class="zsilk" x="21.2" y="28.19" text-anchor="end">A4/A5 header →</text>
+</svg>
+</div>
+<figcaption>To scale, the lower right corner of the main drawing. Every jumper starts and ends on the S (signal) column, never on V or G, and each end is ringed in its wire's colour. The dotted lines are copper the board already has: each QT Py pin reaches its header row that way, so the jumper only has to go from that header pin to A4, A5 or 10. The jumpers are drawn wide of the headers so their ends are easy to see. On the board they can take the shortest way, over the top.</figcaption>
+</figure>
+<div class="oe">
+<h2>The optional OE jumper</h2>
+<p><b>What OE is.</b> The PCA9685's OE (output enable) pin switches all sixteen servo outputs on or off at once. Low means on, high means off.</p>
+<p><b>What the firmware does with it.</b> Ryan's firmware pulls OE low just before it moves a holoprojector servo. Once the move has had time to finish, it lets OE go high again. Between moves the servos get no signal and go quiet instead of humming as they hold position. This is on by default, on the Pro Mini's pin 10.</p>
+<p><b>Why it needs a jumper here.</b> Pin 10 is the twelfth pin of its row, past the QT Py's reach. The breakout already joins pin 10's header to the servo header's OE. So the jumper runs from the A1 header, where the QT Py's RX pin (GPIO 16) lands, to the pin 10 header, and the firmware drives GPIO 16 as OE.</p>
+<h3>Without it</h3>
+<p>Nothing breaks. Adafruit's board holds OE low itself, so its outputs are always on. The servos keep holding their positions between moves, so they may hum or buzz at rest and draw a little more current. Moves and twitches work just the same. That build would also turn OE off in the firmware (<code>OUTPUT_ENABLED_ON false</code>), so nothing drives a pin wired to nowhere.</p>
+<h3>Which to choose</h3>
+<p>If your holoprojector servos are quiet at rest today with OE in use, fit the jumper to keep that: it's one wire. Leave it off for a first bench test if you like, and add it once the rest works.</p>
+</div>
+</div></section>
+
+<section class="band alt"><div class="wrap cols">
+<div>
+<h2>Where each QT Py pin lands</h2>
+<table class="stack">
+<thead><tr><th>QT Py pin</th><th>Socket</th><th>Fit</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td class="m">A0 · 18</td><td class="m">TX</td><td><span class="s opt"></span>may</td><td>none; unplug the serial cable</td></tr>
+<tr><td class="m">A1 · 17</td><td class="m">RX</td><td><span class="s opt"></span>may</td><td>none; unplug the serial cable</td></tr>
+<tr><td class="m">A2 · 9</td><td class="m">RST</td><td><span class="s opt"></span>may</td><td>none; RST goes nowhere on this board</td></tr>
+<tr><td class="m">A3 · 8</td><td class="m">GND</td><td><span class="s no"></span>no</td><td>would short to ground</td></tr>
+<tr><td class="m">SDA · 7</td><td class="m">D2</td><td><span class="s yes"></span>yes</td><td>front jewel data</td></tr>
+<tr><td class="m">SCL · 6</td><td class="m">D3</td><td><span class="s yes"></span>yes</td><td>rear jewel data</td></tr>
+<tr><td class="m">TX · 5</td><td class="m">D4</td><td><span class="s yes"></span>yes</td><td>top jewel data</td></tr>
+<tr><td class="m">5V</td><td class="m">RAW</td><td><span class="s no"></span>no</td><td>power comes in by a wire, through a diode</td></tr>
+<tr><td class="m">GND</td><td class="m">GND</td><td><span class="s yes"></span>yes</td><td>ground</td></tr>
+<tr><td class="m">3V</td><td class="m">RST</td><td><span class="s opt"></span>may</td><td>3.3 V out to the PCA9685's VCC, by a wire</td></tr>
+<tr><td class="m">MO · 35</td><td class="m">VCC</td><td><span class="s opt"></span>may</td><td>none; VCC goes nowhere on this board</td></tr>
+<tr><td class="m">MI · 37</td><td class="m">A3</td><td><span class="s yes"></span>yes</td><td>I2C SDA, by a jumper to A4</td></tr>
+<tr><td class="m">SCK · 36</td><td class="m">A2</td><td><span class="s yes"></span>yes</td><td>I2C SCL, by a jumper to A5</td></tr>
+<tr><td class="m">RX · 16</td><td class="m">A1</td><td><span class="s yes"></span>yes</td><td>PCA9685 OE, by a jumper to D10 (optional)</td></tr>
+</tbody></table>
+</div>
+<div>
+<h2>Wires to add</h2>
+<ol class="steps">
+<li><span class="sw" style="background:var(--i2c)"></span><b>SDA:</b> a jumper from the A3 header's signal pin to the A4 pin of the two-pin A4/A5 header. That header, the servo header's D and both I2C headers share one net.</li>
+<li><span class="sw" style="background:var(--scl)"></span><b>SCL:</b> a jumper from the A2 header's signal pin to the A5 pin.</li>
+<li><span class="sw" style="background:var(--oe)"></span><b>OE (optional):</b> a jumper from the A1 header's signal pin to the D10 header's signal pin, which goes to the servo header's OE. Leave it off and the Adafruit board keeps its outputs on, so the servos may hum between moves.</li>
+<li><span class="sw" style="background:var(--p5)"></span><b>5 V:</b> from any V pin to the QT Py's 5V pin through a Schottky diode (1N5817), band toward the QT Py. Or run it to the BAT pad on the back with no diode, as in the PSI guide.</li>
+<li><span class="sw" style="background:var(--p3)"></span><b>3.3 V:</b> take the Vcc wire out of the 6-pin servo cable and run a wire from the QT Py's 3V pin to the PCA9685's VCC instead.</li>
+</ol>
+<p class="note">Also unplug the serial header and anything on the two I2C headers: a MarcDuino there brings its own 5 V pull-ups.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div>
+<h2>Check on the bench first</h2>
+<ol class="steps">
+<li>With no board in the socket, check pin positions against this drawing: TX and RAW at the screw-terminal end.</li>
+<li>Measure RAW to GND: about 5 V. Measure the socket's RST and VCC pins: they should read nothing, as the board file says.</li>
+<li>The two inner A4/A5 pads sit under the QT Py. If a socket strip is soldered there, take it out or tape it, so it neither stops the board seating nor touches the parts on its back.</li>
+<li>See whether a USB-C plug fits above the screw terminal and the I2C headers. After the first flash, updates can go over the mesh.</li>
+<li>This drawing is of v2.1. A v1 or v2 board needs its own check.</li>
+</ol>
+</div>
+<div>
+<div class="codehead"><h2>Firmware pin map</h2><button id="copy" type="button">Copy</button></div>
+<pre id="code">// QT Py ESP32-S3 in the Flthy BreakOut v2.1 Pro Mini socket
+#define QTPY_PIN_JEWEL_FRONT  7  // SDA label, socket D2
+#define QTPY_PIN_JEWEL_REAR   6  // SCL label, socket D3
+#define QTPY_PIN_JEWEL_TOP    5  // TX label,  socket D4
+#define QTPY_PIN_I2C_SDA     37  // MI,  socket A3, jumper to A4
+#define QTPY_PIN_I2C_SCL     36  // SCK, socket A2, jumper to A5
+#define QTPY_PIN_OE          16  // RX,  socket A1, jumper to D10
+// GPIO 8 (A3) sits on GND: never drive it.
+// main.cpp: Wire.begin(QTPY_PIN_I2C_SDA, QTPY_PIN_I2C_SCL);</pre>
+<p class="note" style="margin-top:10px">A sketch of a separate build, not in the repository yet. Don't put today's FlthyHPs-qtpys3 image in this socket: it drives GPIO 8.</p>
+</div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<p class="note">Source: the Flthy BreakOut v2.1 board file by Ryan Sondgeroth (2016), shared on <a href="https://oshpark.com/shared_projects/EGLjaD6I">OSH Park</a>. Every net here was traced from its copper. QT Py pin numbers are from Adafruit's ESP32-S3 variant file.</p>
+</div></section>
+<script>{
+const b=document.getElementById('copy');
+b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById('code').textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',2000)});
+}</script>
+</body>
+</html>
