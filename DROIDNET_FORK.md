@@ -835,7 +835,7 @@ Host-tested and simulated; not run on a board.
 - **Store:** EEPROM from address 0 on the Mega (`EEPROM.update`, so only changed bytes are written),
   NVS `flthycal`/`t` on the ESP32. Nothing else in this firmware uses EEPROM.
 - **ESP32:** `mesh_intake.h` remembers which WCB the line being handled came through
-  (`gMeshLineFrom`); the answer to `H<u>Q00` goes back to it.
+  (`gMeshLineSender`); the answer to `H<u>Q00` goes back to it.
 - **Size:** Mega 48,302 to 51,662 B of flash and 4,744 to 4,876 B of SRAM; Pro Mini unchanged.
 - **Tests:** `test/host/test_holo_cal.cpp` (stage 6c) and the `cal_*` scenarios in
   `test/host/sim/scenarios_native.inc` (stage 2b), with a fake EEPROM

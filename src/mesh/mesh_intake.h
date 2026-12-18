@@ -40,6 +40,7 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #include "line_queue.h"
 #include "aim_slot.h"
 #include "mesh_fingerprint.h"
+#include "mesh_reply.h"
 #include "../wdp/wdp_fork.h"   // WDP_FORK_CAPS: what this build can do, the same tags the wired builds announce
 
 // The version the board announces (?WDP,LIST) and the release manifest carries: the base, then
@@ -103,7 +104,19 @@ static void onMeshTxStall(uint8_t level, uint32_t stalledMs) {   // loop task, f
   Serial.printf("[mesh] transmit watchdog level %u, %lu ms unheard\n", (unsigned)level, (unsigned long)stalledMs);
 }
 static unsigned long gLastMeshLineMs = 0;
-static uint8_t gMeshLineFrom = 0;   // the WCB the line being handled came through (the saved-calibration answer goes back to it)
+
+// The contract layer's two hooks (declared in src/contract/ContractFlthy.h). A verb-Q reply goes back
+// over the mesh: to the WCB its r= names, or for r=0 to the WCB the query came from, as the ";S0!..."
+// command that WCB prints on its USB port (src/mesh/mesh_reply.h). Loop task, like every send here.
+static uint8_t gMeshLineSender = 0;       // the WCB the line main.cpp is handling came from; 0: none yet
+uint8_t meshLineSender() { return gMeshLineSender; }
+bool meshQueryReply(const char* reply, uint8_t len, uint8_t sender) {
+  char cmd[CONTRACT_REPLY_MAX + 1];
+  const uint8_t target = meshReplySplit(reply, len, sender, cmd, sizeof cmd);
+  const bool ok = target != 0 && wcb.send(target, cmd);
+  Serial.printf("[mesh] Q reply to W%u: %s%s\n", (unsigned)target, cmd, ok ? "" : " (NOT SENT)");
+  return ok;
+}
 
 static void meshBegin() {
   Preferences prefs;
@@ -171,7 +184,7 @@ static bool meshService(String& out, bool canTake) {
   const bool queued = gMeshQueue.pop(line, &sender);
   if (!queued && !gAimSlots.take(line, &sender)) return false;   // the queue first: commands keep their order
   gLastMeshLineMs = millis();
-  gMeshLineFrom = sender;
+  gMeshLineSender = sender;
   if (queued) Serial.printf("[mesh] W%u: %s\n", (unsigned)sender, line);   // not for aim lines: 20 a second
   out = line;
   return true;

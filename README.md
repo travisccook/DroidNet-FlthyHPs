@@ -493,6 +493,7 @@ bash test/host/run.sh
 # [6q] mesh line queue unit tests (ESP32 build)   -> 55/55 checks (ASan/UBSan)
 # [6t] the same queue across two threads           -> 200,000 lines, real lock (ThreadSanitizer)
 # [6f] mesh settings fingerprint unit tests      -> 8/8 checks (ASan/UBSan)
+# [6m] mesh reply unit tests (ESP32 build)        -> 230/230 checks (ASan/UBSan)
 # [6o] OTA session core unit tests (ESP32 build)  -> 58/58 checks (ASan/UBSan)
 # [6v] OTA validity gate unit tests (ESP32 build) -> 13/13 checks (ASan/UBSan)
 # [6r] tools/release_esp32.py unit tests
@@ -608,14 +609,15 @@ both with the same version stamp and compares the two images byte for byte.
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
-error saying exactly that. The ESP32 image currently uses 100,928 B of RAM (30.8%) and 1,055,937 B of
-its 1,920 KB app slot (53.7%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+error saying exactly that. The ESP32 image currently uses 101,352 B of RAM (30.9%) and 1,058,029 B of
+its 1,920 KB app slot (53.8%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
 
 On the mesh the board announces itself as `FlthyHPs` with the same caps as the wired Mega build
-(`droidnet.contract contract.1.4 hp.servo hp.led`), so the Booster sends it contract shows. **Known limit:
-a `Q:r=<route>` query is not answered over the mesh.** The reply is a line for a WCB wired to the board's
-serial port (`;S0!...`), and on this build it only prints on the USB debug port. A host that checks a
-load with `Q` gets no answer from this board; `V` still idles a unit whose load is bad.
+(`droidnet.contract contract.1.4 hp.servo hp.led`), so the Booster sends it contract shows. A
+`Q:r=<route>` query is answered over the mesh with the same text the wired builds send: the board sends
+`;S0!H<u>q:...` to the WCB that `r=` names, or for `r=0` to the WCB the query came from, and that WCB
+prints `!H<u>q:...` on its USB port (`src/mesh/mesh_reply.h`). The debug log shows each one as
+`[mesh] Q reply to W<n>: ...`.
 
 **Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB
 mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, sent from the

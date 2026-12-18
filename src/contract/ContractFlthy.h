@@ -125,6 +125,13 @@ static uint8_t    gBoardWd = 0;
 // blocks loop(), servo stepping included, for as long as the bytes take to leave at 9600 baud.
 static uint8_t    gQueryRoute[HPCOUNT];   // the r= to answer on
 static uint8_t    gQueryAsked = 0;        // bit hp: that unit owes a reply
+#if defined(ARDUINO_ARCH_ESP32)
+// ESP32: the reply goes back over the WCB mesh, not to Serial (USB debug there). Both hooks are defined
+// in src/mesh/mesh_intake.h, which main.cpp includes after this file.
+uint8_t meshLineSender();                                              // the WCB the line being handled came from
+bool    meshQueryReply(const char* reply, uint8_t len, uint8_t sender);   // false: it could not be sent
+static uint8_t    gQuerySender[HPCOUNT];  // the WCB each waiting Q came from (the reply's target for r=0)
+#endif
 // The score table is the fork's (sized by its cap); the cursor and the count are in s.
 static ScoreEntry gScore[HPCOUNT][FLTHY_SCORE_CAP];
 
@@ -1156,6 +1163,9 @@ inline void applyContractToUnit(uint8_t hp, const ParsedContract& p, uint16_t li
       // silent (it has already fed the watchdog: it is the host's keepalive).
       if (!contractQueryAnswerable(p)) break;
       gQueryRoute[hp] = pr.route;
+#if defined(ARDUINO_ARCH_ESP32)
+      gQuerySender[hp] = meshLineSender();
+#endif
       gQueryAsked |= (uint8_t)(1u << hp);
       break;                                           // contractBeatTick() sends it
     }
@@ -1200,6 +1210,19 @@ inline void contractBeatTick() {
   const uint32_t now = millis();
   // One waiting Q reply a pass: whole, in one write that cannot wait (the TX ring has room for the
   // longest reply), and only when no WDP announce is partly sent, so neither line lands inside the other.
+#if defined(ARDUINO_ARCH_ESP32)
+  // ESP32: one reply a pass as well, handed to WCB_Client, which queues it and never waits. One try: a
+  // reply that cannot be sent (no known sender, the radio down) is dropped, and the host asks again.
+  if (gQueryAsked) {
+    uint8_t hp = 0;
+    while (!(gQueryAsked & (1u << hp))) hp++;
+    gQueryAsked &= (uint8_t)~(1u << hp);
+    char buf[CONTRACT_REPLY_MAX];
+    const uint8_t n = contractFormatQuery(buf, sizeof(buf), gQueryRoute[hp], 'H', _unitChar(hp), FLTHY_SCORE_CAP,
+                                          gUnit[hp].s.scoreLen, gUnit[hp].s.loadOk, gBeat.running ? gBeat.bpm : 0);
+    meshQueryReply(buf, n, gQuerySender[hp]);
+  }
+#else
   if (gQueryAsked && !wdpInFlight() && Serial.availableForWrite() >= (int)CONTRACT_REPLY_MAX) {
     uint8_t hp = 0;
     while (!(gQueryAsked & (1u << hp))) hp++;
@@ -1209,6 +1232,7 @@ inline void contractBeatTick() {
                                           gUnit[hp].s.scoreLen, gUnit[hp].s.loadOk, gBeat.running ? gBeat.bpm : 0);
     if (!wdpInFlight()) Serial.write((const uint8_t*)buf, n);
   }
+#endif
   for (uint8_t hp = 0; hp < HPCOUNT; hp++) {
     FlthyUnit& u = gUnit[hp];
     ContractUnitState& s = u.s;

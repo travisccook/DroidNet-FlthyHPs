@@ -36,8 +36,9 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
   that the PCA9685's VCC comes from the QT Py's 3V pin.
 - [ ] **7. Contract show.** Run a short DroidNet contract show aimed at this board.
   Pass: it plays, and the holos go back to normal twitching when it ends. (`?WDP,LIST` on a WCB
-  should list the board with the caps `droidnet.contract contract.1.4 hp.servo hp.led`. A `Q` query is
-  not answered over the mesh: its reply only prints on the USB debug port.)
+  should list the board with the caps `droidnet.contract contract.1.4 hp.servo hp.led`. Then send
+  `!HFQ:r=0` from the WCB the host is on: `!HFq:ver=1.4,rel=2,...` should print on that WCB's USB port,
+  and `[mesh] Q reply to W<n>: ;S0!HFq:...` in this board's debug log.)
 - [ ] **8. Burst.** Send 10 commands back to back.
   Pass: all 10 print in order, with no `[mesh] dropped` line. (Eight queue slots, so a drop here
   means a WCB burst is faster than the loop; note it.)

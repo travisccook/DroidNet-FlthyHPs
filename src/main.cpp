@@ -1564,7 +1564,7 @@ void calCommand(const char* line, byte len, bool piped) {
       dnCalAsked |= (uint8_t)(1u << hp);
       dnCalRoute[hp] = c.route;
 #if defined(ARDUINO_ARCH_ESP32)
-      dnCalFrom[hp] = gMeshLineFrom;
+      dnCalFrom[hp] = gMeshLineSender;
 #else
       dnCalFrom[hp] = 0;
 #endif
