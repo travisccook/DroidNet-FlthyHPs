@@ -141,7 +141,7 @@ SHADOW's own write-up is `WIPDocs/HOLO_AIM_DESIGN.md` in that repository.
 
 1. Flash the HP board with this firmware.
 2. Set `SHADOW_HOLO_AIM_ROUTE` in SHADOW's `include/config.h` to the board's route and flash SHADOW:
-   `";W2;S3"` for serial port 3 of WCB 2, `";W20"` for an ESP32 build on the mesh as device 20.
+   `";W2;S3"` for serial port 3 of WCB 2, `";W20,"` for an ESP32 build on the mesh as device 20.
 
 ## Bench list (not run)
 
