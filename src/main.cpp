@@ -833,7 +833,11 @@ void setup() {
   ///                  RC Input Setup                ///
   //////////////////////////////////////////////////////
   #ifdef ENABLERC
+#if defined(ARDUINO_ARCH_ESP32)
+    pinMode(RCPIN, INPUT_PULLDOWN);   // ESP32: in the socket nothing drives it unless a receiver is jumpered; read no pulse, not noise
+#else
     pinMode(RCPIN, INPUT);
+#endif
   #endif
   
   //////////////////////////////////////////////////////
