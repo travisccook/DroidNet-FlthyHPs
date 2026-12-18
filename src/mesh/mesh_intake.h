@@ -41,6 +41,7 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #include "aim_slot.h"
 #include "mesh_fingerprint.h"
 #include "mesh_reply.h"
+#include "warm_state.h"
 #include "../wdp/wdp_fork.h"   // WDP_FORK_CAPS: what this build can do, the same tags the wired builds announce
 
 // The version the board announces (?WDP,LIST) and the release manifest carries: the base, then
@@ -118,6 +119,67 @@ bool meshQueryReply(const char* reply, uint8_t len, uint8_t sender) {
   return ok;
 }
 
+// ---- What a restart keeps (warm_state.h) ----
+RTC_NOINIT_ATTR static WarmState gWarm;
+static bool gWarmBoot = false;             // this boot followed a restart or a crash, and the settings came back
+
+static void warmCapture() {                // every loop pass: the owner's settings as they are now
+  for (uint8_t i = 0; i < HPCOUNT; i++) {
+    gWarm.twitchHP[i]    = enableTwitchHP[i] ? 1 : 0;
+    gWarm.twitchLED[i]   = enableTwitchLED[i];
+    gWarm.offOverride[i] = offcoloroverride[i] ? 1 : 0;
+  }
+  warmSeal(gWarm);
+}
+
+static void warmBegin() {
+  static_assert(HPCOUNT == WARM_UNITS, "warm_state.h holds three holos");
+  const esp_reset_reason_t why = esp_reset_reason();
+  const bool ours = why == ESP_RST_SW || why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT
+                    || why == ESP_RST_WDT;
+  gWarmBoot = ours && warmValid(gWarm);
+  if (gWarmBoot) {
+    for (uint8_t i = 0; i < HPCOUNT; i++) {
+      enableTwitchHP[i]   = gWarm.twitchHP[i] != 0;
+      enableTwitchLED[i]  = gWarm.twitchLED[i];
+      offcoloroverride[i] = gWarm.offOverride[i] != 0;
+    }
+  } else {
+    gWarm.restarts = 0;
+  }
+  warmCapture();
+}
+// After a restart, a holo that was told to keep still is not centered either.
+static bool warmKeepStill(uint8_t hp) { return gWarmBoot && !enableTwitchHP[hp]; }
+
+// Is something running that a restart would cut off: a show or its score, a timed command, a servo move?
+static bool boardBusy() {
+  if (OEFlag) return true;
+  for (uint8_t i = 0; i < HPCOUNT; i++)
+    if (contractHolds(i) || gUnit[i].s.inShow || gUnit[i].s.scoreLen != 0
+        || LED_command[i].LEDHalt > 0 || HP_command[i].HPHalt > 0) return true;
+  return false;
+}
+
+static bool     gMeshUp = false;
+static uint32_t gMeshTryMs = 0;
+
+// Join, at boot and again every 10 s until it works.
+static void meshStart() {
+  gMeshTryMs = millis();
+  // No modem sleep: a sleeping radio misses ESP-NOW frames. The library turns it off only when a SoftAP runs, and
+  // the core may set it again once the station starts, to what it was told here.
+  WiFi.setSleep(WIFI_PS_NONE);
+  if (!wcb.begin()) { Serial.println(F("[mesh] begin failed: trying again in 10 s")); return; }
+  gMeshUp = true;
+  esp_wifi_set_ps(WIFI_PS_NONE);
+  // 15 dBm, not the core's default 20. Measured on a QT Py #5700 (2026-12-18): at 20 dBm the WCBs heard none of its
+  // broadcasts (heartbeats, adverts) and the transmit watchdog restarted it every 50 s; at 15 and 8.5 dBm they did.
+  const esp_err_t pe = esp_wifi_set_max_tx_power(60);   // quarter dBm; needs the radio started, so after begin()
+  if (pe != ESP_OK) Serial.printf("[mesh] transmit power not set: %s\n", esp_err_to_name(pe));
+  Serial.printf("[mesh] joined as device %u\n", (unsigned)MESH_DEVICE_ID);
+}
+
 static void meshBegin() {
   Preferences prefs;
   prefs.begin("flthymesh", false);
@@ -140,16 +202,11 @@ static void meshBegin() {
   wcb.onTxStall(onMeshTxStall);
 #if defined(FLTHY_ROLLBACK_TEST)
   // Bench-only image (env FlthyHPs-qtpys3-rollbacktest): never joins the mesh, so after an OTA the
-  // validity gate must roll it back within 30 s.
+  // validity gate must roll it back after 30 s.
   Serial.println(F("[test] ROLLBACK TEST IMAGE: mesh deliberately not started"));
   return;
 #endif
-  // No modem sleep: a sleeping radio misses ESP-NOW frames. The library turns it off only when a SoftAP runs, and
-  // the core may set it again once the station starts, to what it was told here.
-  WiFi.setSleep(WIFI_PS_NONE);
-  if (!wcb.begin()) { Serial.println(F("[mesh] begin failed")); return; }
-  esp_wifi_set_ps(WIFI_PS_NONE);
-  Serial.printf("[mesh] joined as device %u\n", (unsigned)MESH_DEVICE_ID);
+  meshStart();
 }
 
 // Call on EVERY loop() pass: wcb.update() drives heartbeats, channel sync and retries.
@@ -164,7 +221,13 @@ static uint8_t meshDiscardBacklog() {
 }
 
 static bool meshService(String& out, bool canTake) {
+#if !defined(FLTHY_ROLLBACK_TEST)
+  if (!gMeshUp && millis() - gMeshTryMs >= 10000) meshStart();
+#endif
   wcb.update();
+  const WCBTxWatchStatus tx = wcb.getTxWatchStatus();
+  if (gWarm.restarts && watchdogCured(millis(), tx.level, tx.sinceProofMs)) gWarm.restarts = 0;
+  warmCapture();
   static uint16_t lastDropped = 0;
   uint16_t dropped = gMeshQueue.dropped();
   if (dropped != lastDropped) {
@@ -172,12 +235,24 @@ static bool meshService(String& out, bool canTake) {
     lastDropped = dropped;
   }
   if (!canTake) return false;               // false during an OTA transfer too
-  // The watchdog gave up: restart, but not within 5 s of a command, so a move it started can finish.
-  if (gTxStall >= 2 && millis() - gLastMeshLineMs >= 5000) {
-    Serial.println(F("[mesh] the radio still sends nothing after an ESP-NOW restart: restarting"));
-    Serial.flush();
-    delay(100);
-    ESP.restart();
+  // The watchdog gave up: restart, but not within 5 s of a command, not in the middle of a show, a timed look or a
+  // servo move, and not over and over when restarting does not help (warm_state.h).
+  static uint32_t stallSince = 0;
+  static bool saidHeld = false;
+  if (gTxStall < 2) { stallSince = 0; saidHeld = false; }
+  else {
+    if (!stallSince) stallSince = millis() | 1;
+    if (!watchdogMayRestart(gWarm.restarts, millis())) {
+      if (!saidHeld) Serial.println(F("[mesh] still not heard after two restarts: staying up, next restart in an hour"));
+      saidHeld = true;
+    } else if (millis() - gLastMeshLineMs >= 5000 && watchdogMayInterrupt(boardBusy(), millis() - stallSince)) {
+      Serial.println(F("[mesh] the radio still sends nothing after an ESP-NOW restart: restarting"));
+      gWarm.restarts++;
+      warmCapture();
+      Serial.flush();
+      delay(100);
+      ESP.restart();
+    }
   }
   char line[INPUTBUFFERLEN];
   uint8_t sender = 0;

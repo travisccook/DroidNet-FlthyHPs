@@ -99,7 +99,7 @@ def build_manifest(bin_bytes, version, commit, env=DEFAULT_ENV):
         "image_marker": IMAGE_MARKER,
         "tested_on_hardware": False,
         "ota_requires": "a WCB switched on and in range (the new image must hear the mesh within "
-                        "30 s of booting, or it rolls back)",
+                        "30 s of booting and hear it after 2 minutes, or it rolls back)",
         "ota": {
             "method": "wcb-relay",
             "packet_types": {"begin": 20, "data": 21, "ack": 22, "end": 23, "abort": 24},
