@@ -19,7 +19,11 @@
 
 SlowServo::SlowServo() {
   init();
+#if defined(ARDUINO_ARCH_ESP32)
+  posNow = 0;      // DroidNet: not known yet, see moveTo()
+#else
   posNow = 150;
+#endif
 }
   
 uint
@@ -68,6 +72,11 @@ void
 SlowServo::moveTo(ulong pMoveTime, uint pStartPos, uint pFinishPos) {
   ulong timeNow = millis();
   
+#if defined(ARDUINO_ARCH_ESP32)
+  // DroidNet: the first move goes straight to its target. Stock glided there from 150 ticks (about 680 us), which
+  // sent every servo below its calibrated range at each boot.
+  if( posNow == 0 ) pStartPos = pFinishPos;
+#endif
   finishTime = pMoveTime+timeNow;
   finishPos = pFinishPos;
   posNow = pStartPos;

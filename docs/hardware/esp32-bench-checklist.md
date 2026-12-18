@@ -59,7 +59,7 @@ Keep `pio device monitor -e FlthyHPs-qtpys3` open throughout.
   `python3 tools/release_esp32.py`, copy `release/esp32/` to the Booster, and there run
   `python3 tools/mesh_ota_send.py --wcb <relay WCB port> --target <device ID> manifest.json`.
   Pass: the log shows `[ota] BEGIN … ok`, progress every 64 KB, `[ota] END: verified, rebooting`, then
-  `[ota] new image: must hear the mesh…` and `[ota] new image marked valid`. `?WDP,LIST` shows the new
+  `[ota] new image: must hear the mesh…` and, 2 to 3 minutes later, `[ota] new image marked valid`. `?WDP,LIST` shows the new
   version, with the new commit.
 - [ ] **12. Servos during OTA.** Watch the holos during step 11.
   Pass: the servos go limp at BEGIN and stay off until the reboot. No sequence runs mid-transfer.

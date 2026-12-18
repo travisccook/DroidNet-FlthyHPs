@@ -637,8 +637,9 @@ release script and the sender both check for the marker before anything is sent.
 
 The `.bin` has this droid's mesh password compiled in, so `release/esp32/` is gitignored: never commit
 or share it. During a transfer the servos are off and no commands run. **Keep a WCB switched on and in
-range:** a new image that doesn't hear the mesh within 30 s of booting rolls back to the previous one on
-its own. The `FlthyHPs-qtpys3-rollbacktest` env builds an image that never joins the mesh, to prove that
+range, and leave the board powered for 3 minutes after an update:** a new image that doesn't hear the mesh within
+30 s of booting, restarts in its first 2 minutes, or isn't heard by the mesh within 3 minutes rolls back to the
+previous one on its own. The `FlthyHPs-qtpys3-rollbacktest` env builds an image that never joins the mesh, to prove that
 rollback once on the bench. Send it only over the mesh, never by cable.
 
 `platformio.ini` is in the tree and builds out of the box. Plain `pio run` builds the AVR image

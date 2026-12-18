@@ -19,18 +19,41 @@ inline int8_t aimLineUnit(const char* line, char fn) {
   return line[0] == 'F' ? 0 : line[0] == 'R' ? 1 : line[0] == 'T' ? 2 : -1;
 }
 
+// The holos (bit 0 front, 1 rear, 2 top) whose servos a line commands: "<F|R|T|X|Y|Z|A>1..." any "S" sequence, or a jog.
+inline uint8_t servoLineUnits(const char* line) {
+  if (line[0] == 'S') return 7;
+  if (line[0] == 'H' && line[1] != '\0' && line[2] == 'J')             // a calibration jog, "H<F|R|T>J..." (src/cal/holo_cal.h)
+    return line[1] == 'F' ? 1 : line[1] == 'R' ? 2 : line[1] == 'T' ? 4 : 0;
+  if (line[0] == '\0' || line[1] != '1') return 0;
+  switch (line[0]) {
+    case 'F': return 1;
+    case 'R': return 2;
+    case 'T': return 4;
+    case 'X': return 3;
+    case 'Y': return 5;
+    case 'Z': return 6;
+    case 'A': return 7;
+    default:  return 0;
+  }
+}
+
 template <typename Lock, uint8_t LEN>
 class AimSlots {
  public:
   // Wi-Fi task. True when the slots took the line (an aim line) and it must NOT go in the queue.
   bool offer(uint8_t sender, const char* line) {
-    const int8_t done = aimLineUnit(line, '8');
-    if (done >= 0) {
-      _lock.lock(); _full[done] = false; _lock.unlock();
-      return false;                                    // the queue carries "aim done" itself
-    }
     const int8_t unit = aimLineUnit(line, '7');
-    if (unit < 0) return false;
+    if (unit < 0) {
+      // Any other servo command ("aim done", a position, a stop) is newer than the aim line that waits: drop that
+      // line, or it would run after the command and move the holo once more. The queue carries the command itself.
+      const uint8_t units = servoLineUnits(line);
+      if (units) {
+        _lock.lock();
+        for (uint8_t i = 0; i < 3; i++) if (units & (1u << i)) _full[i] = false;
+        _lock.unlock();
+      }
+      return false;
+    }
     uint8_t n = 0;
     while (n < LEN - 1 && line[n] != '\0' && line[n] != '\r' && line[n] != '\n') n++;
     _lock.lock();

@@ -708,6 +708,10 @@ const uint32_t basicColors[10][10] = {{     C_RED,  C_YELLOW,   C_GREEN,   C_CYA
  #define HP_NEO_TYPE (NEO_GRB + NEO_KHZ800)
 #endif
 
+#if defined(ARDUINO_ARCH_ESP32)
+#include "droidnet/command_guard.h"
+#include <esp32-hal-periman.h>      // which peripheral owns a pin (jewelLinesLow)
+#endif
 #include "droidnet/dn_strip.h"   // DroidNet: Adafruit_NeoPixel whose show() passes the contract's S9 onset gate (stock looks are never held back)
 #if defined(ARDUINO_ARCH_ESP32)
 // NeoPixel 1.16 creates its ESP32 show mutex only in the (n, pin, type) constructor, and show() silently
@@ -796,6 +800,20 @@ Servos servos(SERVOI2CADDRESS);
 #define STATUSLEDPIN 13                    // The builtin LED on the Arduino mini is on pin 13
 
 
+#if defined(ARDUINO_ARCH_ESP32)
+// DroidNet: hold the jewels' data lines low between frames. NeoPixel 1.16 has one RMT channel for every strip and lets
+// go of a pin when another strip shows, and a floating data line can pick up noise as colours. Called every loop pass:
+// a pin that nothing owns is driven low until its next show() takes it back.
+static void jewelLinesLow() {
+  for (byte i=0; i<HPCOUNT; i++) {
+    if (perimanGetPinBusType(LEDpins[i]) != ESP32_BUS_TYPE_INIT) continue;
+    digitalWrite(LEDpins[i], LOW);
+    pinMode(LEDpins[i], OUTPUT);
+    digitalWrite(LEDpins[i], LOW);
+  }
+}
+#endif
+
 ////////////////////////////////////////////////////////////
 /// Setup and initialization                             ///
 ////////////////////////////////////////////////////////////
@@ -849,6 +867,7 @@ void setup() {
   Serial.println(F("Entering Setup..."));
   #endif
 #if defined(ARDUINO_ARCH_ESP32)
+  warmBegin();                             // the owner's twitch settings, if this is a restart and not a power-up
   meshBegin();                             // join the WCB mesh: the only command source on this board
   meshOtaBegin();                          // a freshly updated image must hear the mesh within 30 s
 #endif
@@ -879,12 +898,19 @@ void setup() {
   //////////////////////////////////////////////////////
   ///                     OE Setup                   ///
   //////////////////////////////////////////////////////
+#if defined(ARDUINO_ARCH_ESP32)
+  if(OUTPUT_ENABLED_ON) {pinMode(OUTPUT_ENABLED_PIN, OUTPUT); digitalWrite(OUTPUT_ENABLED_PIN, HIGH);}   // servos off until the first move
+#else
   if(OUTPUT_ENABLED_ON) {pinMode(OUTPUT_ENABLED_PIN, OUTPUT);}
+#endif
 
   //////////////////////////////////////////////////////
   ///                 HP Servo Setup                 ///
   //////////////////////////////////////////////////////
   for (int i=0; i<HPCOUNT; i++)
+#if defined(ARDUINO_ARCH_ESP32)
+    if (!warmKeepStill(i))           // DroidNet: a holo told to keep still stays still through a restart
+#endif
     positionHP(i,1,300);             // Centers Each HP
 
   //////////////////////////////////////////////////////
@@ -1026,6 +1052,14 @@ void loop(){
         optionState = 1;         // Set Center as the fallback position
       
       if(commandLength >= 6) {optionState2 = inputBuffer[5]-'0';}
+
+#if defined(ARDUINO_ARCH_ESP32)
+      if(!dnCommandValid(typeState, functionState, optionState, optionState2))   // DroidNet: no such position, colour or servo function
+      {
+        wdpFinish(); Serial.println(F("[cmd] ignored: no such position, color or function"));
+        typeState = 255;                                                         // no type: nothing below acts on it
+      }
+#endif
 
       if(typeState == 0)   // DroidNet contract L6: a stock LED command ends a show on each unit it addresses, then runs
       {
@@ -1289,6 +1323,9 @@ void loop(){
     }
   }
 #endif
+#if defined(ARDUINO_ARCH_ESP32)
+  jewelLinesLow();
+#endif
      
 } // Close of Main Loop
 
@@ -1330,6 +1367,9 @@ void resetHPtwitch(byte hp) {
 }
 
 void positionHP(byte hp, byte pos, int speed) {
+#if defined(ARDUINO_ARCH_ESP32)
+  if(pos >= HPPOSITIONS) return;             // DroidNet: never index past the calibrated table
+#endif
   int pos1;
   int pos2;
   #ifdef ENABLEBASICHP
@@ -1418,6 +1458,8 @@ void RCHP(byte hp, byte type) {
     #ifndef ENABLEBASICHP
 #if defined(ARDUINO_ARCH_ESP32)
       RCinputCh1 = pulseIn(RCPIN, HIGH, 50000UL); // ESP32: 50 ms, not the 1 s default, so a missing receiver can't starve wcb.update()
+      if(RCinputCh1 < 800 || RCinputCh1 > 2200) RCinputCh1 = 0;      // not a servo pulse
+      else RCinputCh1 = constrain(RCinputCh1, (int)RCRange[0], (int)RCRange[1]);   // never past the calibrated ends
 #else
       RCinputCh1 = pulseIn(RCPIN, HIGH); // each channel
 #endif
@@ -1564,7 +1606,7 @@ void calCommand(const char* line, byte len, bool piped) {
       dnCalAsked |= (uint8_t)(1u << hp);
       dnCalRoute[hp] = c.route;
 #if defined(ARDUINO_ARCH_ESP32)
-      dnCalFrom[hp] = gMeshLineSender;
+      dnCalFrom[hp] = meshLineSender();
 #else
       dnCalFrom[hp] = 0;
 #endif
@@ -1790,6 +1832,9 @@ uint32_t Wheel(byte WheelPos) {
 /////////////////////////////////////////////////////////  
       
 uint32_t dimColorVal(int c, int brightness) {
+#if defined(ARDUINO_ARCH_ESP32)
+  if (brightness == 0) brightness = 1;   // once a dim-pulse cycle: an AVR's x/0 carries on (full colour), an ESP32's reboots it
+#endif
   switch (c) {                                                
   case 1: return Color(255/brightness, 0, 0); break;
   case 2: return Color(255/brightness, 255/brightness, 0);break;

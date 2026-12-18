@@ -52,6 +52,21 @@ static void test_done_empties_the_slot() {
   CHECK(!s.take(out, &from));
 }
 
+static void test_a_newer_servo_command_drops_the_waiting_line() {
+  struct { const char* line; int left; } cases[] = {
+    {"S4", 0}, {"S1|5", 0}, {"A198", 0}, {"F1011", 2}, {"R104", 2}, {"T199", 2}, {"X198", 1}, {"Y1011", 1}, {"Z198", 1},
+    {"A0055", 3}, {"F003", 3}, {"!HFL:c=1", 3}, {"HAB90", 3}, {"F", 3}, {"", 3}};
+  for (auto& c : cases) {
+    S s;
+    s.offer(1, "F1070000001"); s.offer(1, "R1070000001"); s.offer(1, "T1070000001");
+    CHECK(!s.offer(1, c.line));
+    CHECK(s.clear() == c.left);
+  }
+  S s; char out[32]; uint8_t from = 0;                 // an aim line that comes after the command still runs
+  s.offer(1, "F1070000001"); s.offer(1, "F1011"); CHECK(s.offer(1, "F1070000002"));
+  CHECK(s.take(out, &from) && strcmp(out, "F1070000002") == 0);
+}
+
 static void test_holos_take_turns() {
   S s; char out[32]; uint8_t from = 0;
   s.offer(1, "F1070000001"); s.offer(1, "T1070000001");
@@ -72,7 +87,9 @@ static void test_long_line_is_cut() {
 
 int main() {
   test_which_lines(); test_newest_wins(); test_other_lines_go_to_the_queue();
-  test_done_empties_the_slot(); test_holos_take_turns(); test_long_line_is_cut();
+  test_done_empties_the_slot(); test_a_newer_servo_command_drops_the_waiting_line(); test_holos_take_turns(); test_long_line_is_cut();
+  CHECK(servoLineUnits("HFJ15001500") == 1 && servoLineUnits("HRJ15001500") == 2 && servoLineUnits("HTJ15001500") == 4);
+  CHECK(servoLineUnits("HFB5") == 0 && servoLineUnits("HFQ00") == 0 && servoLineUnits("H") == 0 && servoLineUnits("HF") == 0);
   printf("aim slots: %d/%d checks passed\n", g_total - g_fail, g_total);
   return g_fail ? 1 : 0;
 }
