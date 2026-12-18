@@ -814,6 +814,33 @@ run on a board.
   fake servo board now remembers each pin's last target and move time.
 - **The contract layer is untouched** and still never names the servo path (stage 3).
 
+## Saved servo calibration
+
+Added 2026-12-18. Design and open points: `docs/superpowers/specs/2026-12-18-saved-calibration-design.md`.
+Host-tested and simulated; not run on a board.
+
+- **What changed for stock behaviour:** every read of `HPpos` (the position command, RC mode, holo
+  aim) goes through `DN_POS`, which is the table in RAM (`dnCal`) on the Mega and ESP32 builds and
+  `HPpos` itself on the Pro Mini. With nothing saved the two are the same values.
+- **Commands:** `H<F|R|T>` then `J` (jog), `E` (end the jog hold), `W` (save a position), `I` (save
+  the aim invert switches), `D` (built-in values again), `Q` (ask). The branch in `src/main.cpp` sits
+  before the LED-only brightness branch (`H<unit>B<level>`), outside its markers, and takes only a
+  line whose third character is one of those verbs.
+- **Core:** `src/cal/holo_cal.h`, pure C++: `calParse()`, `calEncode()` / `calDecode()` (116 bytes
+  with a CRC-16; any damaged, short or out-of-range store is refused), `calApply()`, `calReply()`,
+  `CalHold`.
+- **Glue in `src/main.cpp`:** `calLoad()` in `setup()`; `calCommand()`; `calService()` once a pass,
+  which sends one waiting answer (Serial on the wired builds, held back while a WDP announce is in
+  flight; `wcb.send()` on the ESP32); the jog hold's 20 s timer beside holo aim's deadman.
+- **Store:** EEPROM from address 0 on the Mega (`EEPROM.update`, so only changed bytes are written),
+  NVS `flthycal`/`t` on the ESP32. Nothing else in this firmware uses EEPROM.
+- **ESP32:** `mesh_intake.h` remembers which WCB the line being handled came through
+  (`gMeshLineFrom`); the answer to `H<u>Q00` goes back to it.
+- **Size:** Mega 48,302 to 51,662 B of flash and 4,744 to 4,876 B of SRAM; Pro Mini unchanged.
+- **Tests:** `test/host/test_holo_cal.cpp` (stage 6c) and the `cal_*` scenarios in
+  `test/host/sim/scenarios_native.inc` (stage 2b), with a fake EEPROM
+  (`test/host/sim/fake/EEPROM.h`).
+
 ## WDP device announce
 
 - **Line:** `@WDP1 {"type":"Flthy HP Controller","fw":"<commit>","caps":["droidnet.contract","contract.1.4","hp.servo","hp.led"]}`

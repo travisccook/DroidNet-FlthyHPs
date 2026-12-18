@@ -115,7 +115,7 @@ static analysis can rule out.)
 
 ## What this fork adds
 
-Four things:
+Five things:
 
 1. an additive **Driveable-Animation Contract**, so an external tool (Cantina Studio — a
    music-analysis and dome-lighting authoring tool) can drive the holoprojector jewels in time with
@@ -125,7 +125,10 @@ Four things:
 3. a **WDP device announce**, so the WCB it is wired to knows what it is (see
    [WDP device announce](#wdp-device-announce) below);
 4. **holo aim**, two native servo commands that make a holoprojector follow a joystick (see
-   [Holo aim: a holo follows a joystick](#holo-aim-a-holo-follows-a-joystick) below).
+   [Holo aim: a holo follows a joystick](#holo-aim-a-holo-follows-a-joystick) below);
+5. **saved servo calibration**: the nine positions of each holoprojector are kept on the board and set
+   by commands, so a holo is calibrated from DroidNet's Flthy tab without a reflash (see
+   [Saved servo calibration](#saved-servo-calibration) below).
 
 The wire grammar is a single new command prefix:
 
@@ -327,7 +330,8 @@ DroidNet-SHADOW-C2B5 sends them while L1 is held on the dome controller.
 - **Where it points.** The middle of the stick is the holo's Center position, the ends of each axis are
   Left, Right, Up and Down, and the corners are the four corner positions. In between, each servo's
   pulse is blended from the calibrated positions around it (`HPpos`), so the holo stays inside the
-  positions the twitch already uses. `AIM_INVERT_X` and `AIM_INVERT_Y` in `src/main.cpp` flip an axis.
+  positions the twitch already uses. An axis that runs backwards is flipped per holo with `H<u>I<x><y>`
+  (below), or for a board with nothing saved by `AIM_INVERT_X` and `AIM_INVERT_Y` in `src/main.cpp`.
 - **While aimed** the holo doesn't twitch and its servos stay powered. Each line starts a 60 ms glide
   to the new position.
 - **It ends by itself** 500 ms after the last aim line, so a sender that goes away can't leave the
@@ -337,6 +341,32 @@ DroidNet-SHADOW-C2B5 sends them while L1 is held on the dome controller.
   form above. Another servo command sent mid-aim takes the holo.
 - Not available with Basic Positioning (`ENABLEBASICHP`). Works on every build, the Pro Mini included.
 - Design: [docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md](docs/superpowers/specs/2026-12-12-holo-joystick-follow-design.md).
+  Host-tested and simulated; not run on a board.
+
+### Saved servo calibration
+
+The nine servo position pairs of each holoprojector used to live only in the `HPpos` table in
+`src/main.cpp`. On the Mega and ESP32 builds the board now keeps them (EEPROM on the Mega, NVS on the
+ESP32) and takes commands that set them, so DroidNet's **Flthy** tab can move a holo while you watch
+and save each position. `HPpos` is what a board with nothing saved uses.
+
+`<u>` is `F`, `R` or `T`; pulses are four digits, 500 to 2500 microseconds.
+
+| Command | What it does |
+| --- | --- |
+| `H<u>J<pppp><tttt>` | Jog: move both servos there now and hold the holo off its twitch. Nothing is saved. |
+| `H<u>E` | End the jog hold. It also ends by itself 20 s after the last jog line. |
+| `H<u>W<n><pppp><tttt>` | Save position `n` (0 down, 1 center, 2 up, 3 left, 4 upper left, 5 lower left, 6 right, 7 upper right, 8 lower right). |
+| `H<u>I<x><y>` | Save that holo's two holo aim invert switches, each `0` or `1`. |
+| `H<u>D` | Put that holo's built-in positions back. |
+| `H<u>Q<rr>` | Ask: the board answers `@HC<u>:v=1,d=..,s=..,i=..,p=..` with all nine pairs, routed to WCB `<rr>` (`00`: the WCB the ask came through). |
+
+- A saved position is used at once by the position commands, the twitch, RC mode and holo aim, and
+  survives a restart and a reflash.
+- A line that isn't exactly one of these forms does nothing. A damaged store is ignored and the board
+  runs on `HPpos`.
+- Not on the Pro Mini build (no RAM for the table) and not with Basic Positioning.
+- Design: [docs/superpowers/specs/2026-12-18-saved-calibration-design.md](docs/superpowers/specs/2026-12-18-saved-calibration-design.md).
   Host-tested and simulated; not run on a board.
 
 ### WDP device announce
@@ -388,6 +418,7 @@ Honest, file-level:
 | `src/droidnet/native_ext.h` | **ours** | The pure parser for the native brightness command `H<unit>B<level>`. No dependencies. |
 | `src/aim/holo_aim.h` | **ours** | Holo aim: the aim line's grammar, its counter and deadman, and the stick-to-servo math. No dependencies. |
 | `src/mesh/aim_slot.h` | **ours** | ESP32 build: keeps only the newest aim line a holo. |
+| `src/cal/holo_cal.h` | **ours** | Saved calibration: the `H<u>` commands' grammar, the saved form and its checks, the answer line. No dependencies. |
 | `src/droidnet/dn_strip.h` | **ours** | The jewels' strip type: `Adafruit_NeoPixel` whose `show()` passes the contract's onset gate (S9). |
 | `src/wdp/wdp_announce_core.h` | **ours** | The WDP device announce: builds the line, schedules it, hands it out in pieces. Pure C++, no dependencies. Byte-identical across all three DroidNet forks. |
 | `src/wdp/wdp_fork.h` | **ours** | This board's announce identity and its `Serial` adapter. |

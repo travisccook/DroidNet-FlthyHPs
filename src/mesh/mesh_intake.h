@@ -103,6 +103,7 @@ static void onMeshTxStall(uint8_t level, uint32_t stalledMs) {   // loop task, f
   Serial.printf("[mesh] transmit watchdog level %u, %lu ms unheard\n", (unsigned)level, (unsigned long)stalledMs);
 }
 static unsigned long gLastMeshLineMs = 0;
+static uint8_t gMeshLineFrom = 0;   // the WCB the line being handled came through (the saved-calibration answer goes back to it)
 
 static void meshBegin() {
   Preferences prefs;
@@ -170,6 +171,7 @@ static bool meshService(String& out, bool canTake) {
   const bool queued = gMeshQueue.pop(line, &sender);
   if (!queued && !gAimSlots.take(line, &sender)) return false;   // the queue first: commands keep their order
   gLastMeshLineMs = millis();
+  gMeshLineFrom = sender;
   if (queued) Serial.printf("[mesh] W%u: %s\n", (unsigned)sender, line);   // not for aim lines: 20 a second
   out = line;
   return true;
