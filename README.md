@@ -163,13 +163,12 @@ Six new parametric effects render along a 1-D "strand" mapped onto the jewel: **
 wipe, gradient, colorcycle, twinkle**. (On this board the strand is the six-LED ring; the center
 pixel is handled separately per effect.)
 
-### Contract v1.3 on this board
+### Contract v1.3 and v1.4 on this board
 
-This build implements release 1 of contract v1.3 (`ver=1.3,rel=1` in the query reply, `contract.1.3`
-in the WDP announce). Release 2, on the branch `claude/amazing-heisenberg-40jot7`, is contract v1.4
-(`ver=1.4,rel=2`, `contract.1.4`) and adds the `projector` and `vu` looks; it is described in
-[`DROIDNET_FORK.md`](DROIDNET_FORK.md), host-tested and not run on a board. What release 1 means on the
-holoprojectors:
+This build implements release 2, contract v1.4 (`ver=1.4,rel=2` in the query reply, `contract.1.4`
+in the WDP announce). v1.4 is v1.3 plus the ids `logic`, `projector` and `vu`; they are described in
+[`DROIDNET_FORK.md`](DROIDNET_FORK.md), host-tested and not run on a board. What the v1.3 rules mean on
+the holoprojectors:
 
 - **A show holds a unit; it does not change your settings.** `!H*M:v=show` arms a show. From then the
   auto servo twitch waits, and the stock LED look (off colour, LED twitch) stays until the show
@@ -188,7 +187,7 @@ holoprojectors:
 - **Score.** 32 sections a unit, each with its own `b=` and accent. `V:n=<count>,k=<checksum>`
   checks what a unit holds; a bad load idles that unit instead of playing a partial show.
 - **Query.** `Q:r=<route>` addressed to one unit is answered with a routed line,
-  `;S0!H<u>q:ver=1.3,rel=1,cap=32,n=<held>,ok=<0|1|2>,bpm=<n>` (or behind `;W<n>,`), so the WCB does
+  `;S0!H<u>q:ver=1.4,rel=2,cap=32,n=<held>,ok=<0|1|2>,bpm=<n>` (or behind `;W<n>,`), so the WCB does
   not broadcast it. Any other `Q` gets no reply. Each unit asked gets its own reply, one a loop
   pass, sent whole when the transmit buffer has room for it, never in the middle of a WDP announce,
   and never by waiting.
@@ -320,11 +319,11 @@ WCB firmware (7.0.1; `docs/WDP_DEVICE_ANNOUNCE.md` in his repo). 0.5-3 s after b
 25-30 s, it sends one line:
 
 ```text
-@WDP1 {"type":"Flthy HP Controller","fw":"<commit>","caps":["droidnet.contract","contract.1.3","hp.servo","hp.led"]}
+@WDP1 {"type":"Flthy HP Controller","fw":"<commit>","caps":["droidnet.contract","contract.1.4","hp.servo","hp.led"]}
 ```
 
-- **`contract.1.3`** is the contract version release 1 speaks; release 2 (the branch
-  `claude/amazing-heisenberg-40jot7`) says `contract.1.4`.
+- **`contract.1.4`** is the contract version this build speaks (release 2; release 1 said
+  `contract.1.3`). The Pro Mini build has no contract layer and sends only `hp.servo` and `hp.led`.
 - **Where:** `Serial` (UART0, D0/D1) at 9600 baud, the WCB's port. The Mega's USB-serial chip shares
   UART0, so with a USB cable connected the line also shows on the serial monitor.
 - **`fw` is the commit the firmware was built from:** `git rev-parse --short=7 HEAD`, the name
@@ -546,8 +545,14 @@ both with the same version stamp and compares the two images byte for byte.
 Fill `mesh_config.h` in from any WCB's USB console: `?WCBM` gives the two MAC octets, `?WCBP` the
 password, `?WCBQ` the quantity. Pick an unused device ID (or 20, which needs `?SPECIAL,ON` on the
 WCBs). Every WCB must be on firmware 6.0 or later. Without `mesh_config.h` the build stops with an
-error saying exactly that. The ESP32 image currently uses 100,928 B of RAM (30.8%) and 1,055,905 B of
+error saying exactly that. The ESP32 image currently uses 100,928 B of RAM (30.8%) and 1,055,937 B of
 its 1,920 KB app slot (53.7%). It has never been flashed either: start with `docs/hardware/esp32-bench-checklist.md`.
+
+On the mesh the board announces itself as `FlthyHPs` with the same caps as the wired Mega build
+(`droidnet.contract contract.1.4 hp.servo hp.led`), so the Booster sends it contract shows. **Known limit:
+a `Q:r=<route>` query is not answered over the mesh.** The reply is a line for a WCB wired to the board's
+serial port (`;S0!...`), and on this build it only prints on the USB debug port. A host that checks a
+load with `Q` gets no answer from this board; `V` still idles a unit whose load is bad.
 
 **Updates over the mesh (OTA).** After the first USB flash, the board takes firmware updates over the WCB
 mesh. A relay WCB streams the image with the WCB firmware's own ESP-NOW OTA protocol, sent from the

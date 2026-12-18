@@ -119,8 +119,11 @@ wdp_src = (fw_dir.parent / "src" / "wdp" / "wdp_fork.h").read_text()
 m = re.search(r'^#define WDP_FORK_TYPE\s+"([^"]+)"', wdp_src, re.M)
 need(m, "WDP_FORK_TYPE")
 wdp_type = m.group(1)
-m = re.search(r'^#define WDP_FORK_CAPS\s+"([^"]+)"', wdp_src, re.M)
-need(m, "WDP_FORK_CAPS")
+# wdp_fork.h defines the caps twice: under DN_PROMINI (the Pro Mini build, no contract layer) and,
+# after #else, for every other build. This image is env FlthyHPs, so it carries the second.
+m = re.search(r'^#if defined\(DN_PROMINI\)\n#define WDP_FORK_CAPS\s+"[^"]+"[^\n]*\n#else\n'
+              r'#define WDP_FORK_CAPS\s+"([^"]+)"', wdp_src, re.M)
+need(m, "WDP_FORK_CAPS (the definition for builds without DN_PROMINI)")
 wdp_caps = m.group(1).split(" ")
 
 hex_bytes = (fw_dir / hex_name).read_bytes()

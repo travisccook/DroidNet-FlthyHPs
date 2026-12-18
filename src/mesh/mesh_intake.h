@@ -39,6 +39,7 @@ static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
 #pragma pop_macro("VERSION")
 #include "line_queue.h"
 #include "mesh_fingerprint.h"
+#include "../wdp/wdp_fork.h"   // WDP_FORK_CAPS: what this build can do, the same tags the wired builds announce
 
 // The version the board announces (?WDP,LIST) and the release manifest carries: the base, then
 // the commit it was built from, as scripts/wdp_fw.py stamps it (plus "-dirty" for an uncommitted
@@ -81,6 +82,9 @@ static bool onMeshChannelMove(uint8_t channel) {
   return false;
 }
 
+// WCB_Client keeps 48 characters of the caps (WCBNeighbor::capTags[49]) and cuts a longer string silently.
+static_assert(sizeof(WDP_FORK_CAPS) <= 49, "WDP_FORK_CAPS is longer than the 48 characters the mesh keeps");
+
 static WCB_Client wcb(MESH_MAC_OCT2, MESH_MAC_OCT3, MESH_PASSWORD, MESH_WCB_QUANTITY,
                       MESH_DEVICE_ID, onWcbCommand);
 
@@ -110,7 +114,9 @@ static void meshBegin() {
   prefs.end();
   if (ch) wcb.setMeshChannel(ch);
   wcb.onChannelMove(onMeshChannelMove);
-  wcb.setIdentity("FlthyHPs", MESH_FW_VERSION, "qtpys3", "hp.servo hp.led");
+  // The caps are the wired builds' (src/wdp/wdp_fork.h): this build carries the whole contract layer, and
+  // the Booster sends contract commands only to a board that announces droidnet.contract.
+  wcb.setIdentity("FlthyHPs", MESH_FW_VERSION, "qtpys3", WDP_FORK_CAPS);
   meshOtaAttach();                       // before begin(): OTA frames can arrive as soon as we join
   wcb.setTxWatchdog(true);
   wcb.onTxStall(onMeshTxStall);
