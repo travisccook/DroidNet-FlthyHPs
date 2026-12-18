@@ -2,7 +2,9 @@
 
 **Not tested on hardware.** No board has been fitted this way yet. Everything here comes from the board file,
 the source code and builds on a computer. Diagram, to scale from the board file:
-[`flthy-breakout-qtpy-socket.html`](flthy-breakout-qtpy-socket.html).
+[`flthy-breakout-qtpy-socket.html`](flthy-breakout-qtpy-socket.html) (open it in a browser).
+
+![The QT Py in the Flthy BreakOut's Pro Mini socket](images/flthy-breakout-qtpy-socket.png)
 
 This is how the `FlthyHPs-qtpys3` build fits the droid. The QT Py goes into the Pro Mini socket of Ryan
 Sondgeroth's Flthy BreakOut, as the PSI Pro mod puts it into the Pro Micro socket. That keeps the breakout's
@@ -61,6 +63,8 @@ in `pins_qtpys3.h` is set to 8. GPIO 18 (A0) is the RC input, used only if you w
 "May" means the socket pin under it goes nowhere, so it may be fitted only to hold the board.
 
 ## Wires to add
+
+![Close-up of the three jumpers, each from an S pin to an S pin](images/flthy-breakout-qtpy-jumpers.png)
 
 1. **SDA:** a jumper from the S pin of the A3 header to the A4 pin of the two-pin A4/A5 header.
 2. **SCL:** a jumper from the S pin of the A2 header to the A5 pin.

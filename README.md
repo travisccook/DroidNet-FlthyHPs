@@ -493,6 +493,10 @@ a board.**
   [`docs/hardware/flthy-breakout-qtpy-socket.html`](docs/hardware/flthy-breakout-qtpy-socket.html)
   (download it and open it in a browser; GitHub shows only its source)
 
+![The QT Py in the Flthy BreakOut's Pro Mini socket: which pins to fit, the jewels, the jumpers, the 5 V and 3.3 V wires and the PCA9685](docs/hardware/images/flthy-breakout-qtpy-socket.png)
+
+![Close-up of the three jumpers: A3 to A4 (SDA), A2 to A5 (SCL), and the optional A1 to 10 (OE), each on the S pins](docs/hardware/images/flthy-breakout-qtpy-jumpers.png)
+
 QT Py face up, USB-C toward the screw terminal, in the seven socket positions at that end of each row:
 
 | QT Py pin | Lands on | Fit | Job |
