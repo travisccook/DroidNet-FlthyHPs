@@ -163,6 +163,16 @@ SCENARIO(cal_jog_moves_the_holo_and_holds_it_off_its_twitch) {
   run(6); CHECK(!dnCalHold[0].active); CHECK_EQ(HP_command[0].HPFunction, 255);   // ...then let go by itself
   run(200); CHECK(hpMoves(0) > f + 2);                // and the twitch is back
 }
+SCENARIO(cal_hold_keeps_the_servos_powered_between_jog_lines) {
+  run(1); line("HFJ12341567\r", 0.1); CHECK(OEFlag);
+  bool powered = true;
+  for (int i = 0; i < 150; i++) { run(0.1); if (!OEFlag) powered = false; }   // 15 s without a line: the tab sends one every 8 s
+  CHECK(powered); CHECK(dnCalHold[0].active);
+  line("HFE\r", 0.1); run(0.2); CHECK(!OEFlag);       // let go: switched off again
+  line("HFJ12341567\r", 0.1); run(19); CHECK(OEFlag);
+  run(2); CHECK(!dnCalHold[0].active); CHECK(!OEFlag); // and when the hold runs out by itself
+  run(1); line("F1013\r", 0.1); run(1); CHECK(!OEFlag); // a stock move still powers down after itself
+}
 SCENARIO(cal_end_lets_go_at_once_and_leaves_another_command_alone) {
   run(1); line("HRJ15001500\r", 0.2); CHECK_EQ(HP_command[1].HPFunction, 7);
   line("HRE\r", 0.1); CHECK_EQ(HP_command[1].HPFunction, 255); CHECK(!dnCalHold[1].active);

@@ -354,7 +354,7 @@ and save each position. `HPpos` is what a board with nothing saved uses.
 
 | Command | What it does |
 | --- | --- |
-| `H<u>J<pppp><tttt>` | Jog: move both servos there now and hold the holo off its twitch. Nothing is saved. |
+| `H<u>J<pppp><tttt>` | Jog: move both servos there now and hold the holo off its twitch. The servos stay powered while it is held. Nothing is saved. |
 | `H<u>E` | End the jog hold. It also ends by itself 20 s after the last jog line. |
 | `H<u>W<n><pppp><tttt>` | Save position `n` (0 down, 1 center, 2 up, 3 left, 4 upper left, 5 lower left, 6 right, 7 upper right, 8 lower right). |
 | `H<u>I<x><y>` | Save that holo's two holo aim invert switches, each `0` or `1`. |

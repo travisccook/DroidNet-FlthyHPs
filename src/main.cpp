@@ -771,6 +771,13 @@ uint8_t dnCalFrom[HPCOUNT];              // ...which, on the mesh, was this one
 #define DN_INVERT_X(h)   AIM_INVERT_X
 #define DN_INVERT_Y(h)   AIM_INVERT_Y
 #endif
+// DroidNet: true while a jog holds any holo. Output enable is one pin for all the servos.
+static inline bool calHoldsPower() {
+  #ifdef DN_CAL
+    for(byte i=0; i<HPCOUNT; i++) if(dnCalHold[i].active) return true;
+  #endif
+  return false;
+}
 #if defined(ARDUINO_ARCH_ESP32)
 #include "mesh/mesh_intake.h"            // WCB mesh -> line queue -> inputString (ESP32 only)
 #include "mesh/mesh_ota.h"               // firmware updates over the mesh (WCB relay OTA)
@@ -1306,7 +1313,8 @@ void loop(){
 
   // If OutputEnabled and the time since last move is greater that the speed allowance,
   // then turn off the servos to keep them from humming.
-  if(OEFlag && (millis() - OETime) >= SERVO_SPEED[1]) {            
+  // DroidNet: not while the Flthy tab holds a holo, or it sags between two jog lines.
+  if(OEFlag && (millis() - OETime) >= SERVO_SPEED[1] && !calHoldsPower()) {            
               digitalWrite(OUTPUT_ENABLED_PIN, HIGH);       
               OEFlag = false;                               
   }
