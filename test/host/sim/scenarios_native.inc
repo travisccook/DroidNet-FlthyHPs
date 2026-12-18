@@ -137,3 +137,118 @@ SCENARIO(aim_follows_twenty_lines_a_second) {
   CHECK_EQ(hpMoves(0) - m, 200);                      // every line was applied: none lost, none dropped as old
   CHECK_EQ(rxOverruns, 0);
 }
+
+// ---- DroidNet saved calibration (src/cal/holo_cal.h): H<unit> J E W I D Q ----
+static std::string calAnswer(const char* ask) {       // the one answer line an ask gets, without its \r
+  Serial.tx.clear(); line(ask, 0.4);
+  const size_t a = Serial.tx.find(";S0@HC"), e = Serial.tx.find('\r', a == std::string::npos ? 0 : a);
+  if (a == std::string::npos || e == std::string::npos) return "";
+  const size_t s = Serial.tx.rfind('\n', a);
+  return Serial.tx.substr(s == std::string::npos ? 0 : s + 1, e - (s == std::string::npos ? 0 : s + 1));
+}
+SCENARIO(cal_starts_on_the_built_in_table) {
+  run(1);
+  for (int hp = 0; hp < HPCOUNT; hp++) for (int p = 0; p < HPPOSITIONS; p++) for (int s = 0; s < 2; s++) CHECK_EQ(dnCal.pos[hp][p][s], HPpos[hp][p][s]);
+  CHECK_EQ(EEPROM.writes, 0);                         // and a boot writes nothing
+  CHECK(calAnswer("HFQ00\r") == ";S0@HCF:v=1,d=1,s=1,i=00,p=16551460,14451092,12180800,17881006,13780800,18441454,11541289,09030933,18641332");
+}
+SCENARIO(cal_jog_moves_the_holo_and_holds_it_off_its_twitch) {
+  run(1); long f = hpMoves(0);
+  line("HFJ12001700\r", 0.3);
+  CHECK_EQ(hpMoves(0), f + 2); CHECK_EQ(HP_command[0].HPFunction, 7); CHECK(dnCalHold[0].active);
+  CHECK_EQ(g_servoPinTarget[HPpins[0][0]], (uint)mapPulselength(1200)); CHECK_EQ(g_servoPinTarget[HPpins[0][1]], (uint)mapPulselength(1700));
+  CHECK_EQ(g_servoPinTime[HPpins[0][0]], (ulong)CAL_JOG_MS);
+  CHECK_EQ(EEPROM.writes, 0);                         // a jog saves nothing
+  run(15); CHECK_EQ(hpMoves(0), f + 2);               // held: no twitch for the hold time...
+  run(6); CHECK(!dnCalHold[0].active); CHECK_EQ(HP_command[0].HPFunction, 255);   // ...then let go by itself
+  run(200); CHECK(hpMoves(0) > f + 2);                // and the twitch is back
+}
+SCENARIO(cal_end_lets_go_at_once_and_leaves_another_command_alone) {
+  run(1); line("HRJ15001500\r", 0.2); CHECK_EQ(HP_command[1].HPFunction, 7);
+  line("HRE\r", 0.1); CHECK_EQ(HP_command[1].HPFunction, 255); CHECK(!dnCalHold[1].active);
+  line("HRJ15001500\r", 0.2); line("R105\r", 0.1);    // jogged, then a wag takes the holo
+  line("HRE\r", 0.1); CHECK_EQ(HP_command[1].HPFunction, 5);
+  line("HTE\r", 0.1); CHECK(HP_command[2].HPFunction > 99);   // "end" with no jog: nothing
+}
+SCENARIO(cal_write_is_used_at_once_and_survives_a_restart) {
+  run(1); long m = g_servoMoves;
+  line("HFW312341567\r", 0.3);                        // Left, front holo
+  CHECK_EQ(g_servoMoves, m);                          // a save moves nothing
+  CHECK(EEPROM.writes >= CAL_BLOB_LEN - 3);           // the first save writes the whole table
+  CHECK(dnCalSaveOk);
+  line("F1013\r", 0.3);                               // the stock "go Left" uses the saved pair
+  CHECK_EQ(g_servoPinTarget[HPpins[0][0]], (uint)mapPulselength(1234)); CHECK_EQ(g_servoPinTarget[HPpins[0][1]], (uint)mapPulselength(1567));
+  const long w = EEPROM.writes;
+  line("HFW312341567\r", 0.3); CHECK_EQ(EEPROM.writes, w);          // the same pair again: no write
+  line("HFW312351567\r", 0.3); CHECK(EEPROM.writes - w <= 4);       // one pulse changed: that byte and the CRC
+  memset(&dnCal, 0, sizeof dnCal); calLoad();         // what a restart does
+  CHECK_EQ(dnCal.pos[0][3][0], 1235); CHECK_EQ(dnCal.pos[0][3][1], 1567);
+  CHECK_EQ(dnCal.pos[0][1][0], HPpos[0][1][0]); CHECK_EQ(dnCal.pos[2][8][1], HPpos[2][8][1]);   // the rest is as built
+  std::string a = calAnswer("HFQ00\r");
+  CHECK(a.find("d=0,s=1") != std::string::npos); CHECK(a.find(",12351567,") != std::string::npos);
+  CHECK(calAnswer("HRQ00\r").find("d=1") != std::string::npos);     // the rear holo is still on the built-in table
+}
+SCENARIO(cal_aim_uses_the_saved_table_and_the_saved_invert) {
+  run(1); line("HFW310001100\r", 0.3); line("HFW620002100\r", 0.3);
+  line("F1070001280\r", 0.1);                         // stick hard left: the saved Left
+  CHECK_EQ(g_servoPinTarget[HPpins[0][0]], (uint)mapPulselength(1000)); CHECK_EQ(g_servoPinTarget[HPpins[0][1]], (uint)mapPulselength(1100));
+  line("F108\r", 0.1); line("HFI10\r", 0.3);          // X the other way round, saved
+  line("F1070001280\r", 0.1);                         // stick hard left now goes to the saved Right
+  CHECK_EQ(g_servoPinTarget[HPpins[0][0]], (uint)mapPulselength(2000)); CHECK_EQ(g_servoPinTarget[HPpins[0][1]], (uint)mapPulselength(2100));
+  memset(&dnCal, 0, sizeof dnCal); calLoad(); CHECK_EQ(dnCal.flags[0], CAL_INVERT_X);
+  CHECK(calAnswer("HFQ00\r").find("i=10") != std::string::npos);
+}
+SCENARIO(cal_aim_and_jog_take_the_holo_from_each_other) {
+  run(1); line("HFJ15001500\r", 0.1); line("F1070001280\r", 0.1);
+  CHECK(dnAim[0].active); CHECK(!dnCalHold[0].active);
+  run(0.6); CHECK_EQ(HP_command[0].HPFunction, 255);  // aim's own deadman ends it: the jog hold is gone
+  line("F1070001281\r", 0.1); line("HFJ15001500\r", 0.1);
+  CHECK(!dnAim[0].active); CHECK(dnCalHold[0].active);
+  run(0.6); CHECK_EQ(HP_command[0].HPFunction, 7);    // the jog holds on past aim's deadman
+  line("F108\r", 0.1); CHECK_EQ(HP_command[0].HPFunction, 7);       // "aim done" doesn't end a jog
+}
+SCENARIO(cal_defaults_puts_one_holo_back) {
+  run(1); line("HFW310001100\r", 0.3); line("HRW310001100\r", 0.3); line("HRI11\r", 0.3);
+  line("HRD\r", 0.3);
+  for (int p = 0; p < HPPOSITIONS; p++) for (int s = 0; s < 2; s++) CHECK_EQ(dnCal.pos[1][p][s], HPpos[1][p][s]);
+  CHECK_EQ(dnCal.flags[1], 0); CHECK_EQ(dnCal.pos[0][3][0], 1000);  // the front holo keeps its saved pair
+  memset(&dnCal, 0, sizeof dnCal); calLoad();
+  CHECK_EQ(dnCal.pos[1][3][0], HPpos[1][3][0]); CHECK_EQ(dnCal.pos[0][3][0], 1000);
+}
+SCENARIO(cal_a_damaged_store_falls_back_to_the_built_in_table) {
+  run(1); line("HFW310001100\r", 0.3);
+  EEPROM.cell[40] ^= 0x01;                            // one flipped bit in the saved table
+  memset(&dnCal, 0, sizeof dnCal); calLoad();
+  for (int hp = 0; hp < HPCOUNT; hp++) for (int p = 0; p < HPPOSITIONS; p++) for (int s = 0; s < 2; s++) CHECK_EQ(dnCal.pos[hp][p][s], HPpos[hp][p][s]);
+}
+SCENARIO(cal_answer_is_routed_and_never_lands_in_an_announce) {
+  run(1);
+  CHECK(calAnswer("HTQ07\r").rfind(";W7,;S0@HCT:v=1,", 0) == 0);    // another WCB's Booster
+  CHECK(calAnswer("HTQ12\r").rfind(";W12,;S0@HCT:v=1,", 0) == 0);
+  Serial.tx.clear();                                  // all three asked at once: three whole lines
+  say("HFQ00\rHRQ00\rHTQ00\r"); run(1);
+  for (const char* u : {";S0@HCF:", ";S0@HCR:", ";S0@HCT:"}) CHECK(Serial.tx.find(u) != std::string::npos);
+  // Ask across four minutes of announces: every answer and every announce is a whole line.
+  Serial.tx.clear(); int asked = 0;
+  for (int i = 0; i < 480; i++) { say("HFQ00\r"); asked++; run(0.5); }
+  int answers = 0; size_t p = 0, lineStart = 0;
+  int announces = 0;
+  while ((p = Serial.tx.find_first_of("\r\n", lineStart)) != std::string::npos) {   // an answer ends in \r, an announce in \n
+    std::string l = Serial.tx.substr(lineStart, p - lineStart); lineStart = p + 1;
+    if (l.find("@HC") != std::string::npos) { answers++; CHECK(l.rfind(";S0@HCF:v=1,d=1,s=1,i=00,p=", 0) == 0); CHECK_EQ((int)l.size(), 3 + CAL_REPLY_MAX - 1); }
+    else if (l.find("@WDP") != std::string::npos) { announces++; CHECK(l.rfind("@WDP", 0) == 0); CHECK(l.back() == '}'); }
+  }
+  CHECK_EQ(answers, asked); CHECK(announces >= 6);
+}
+SCENARIO(cal_ignores_what_is_not_a_whole_calibration_line) {
+  run(1); long m = g_servoMoves; Serial.tx.clear();
+  const char* bad[] = {"HFJ\r", "HFJ1445109\r", "HFJ04991092\r", "HFJ14452501\r", "HAJ14451092\r", "HXD\r", "HFW914451092\r", "HFW31445109\r",
+                       "HFI2\r", "HFI12\r", "HFD0\r", "HFQ\r", "HFQ0\r", "HFQ000\r", "HFJ14451092|5\r", "HFD|1\r", "FJ14451092\r", "FW314451092\r", "FD\r", "FQ00\r"};
+  for (const char* b : bad) {
+    line(b, 0.05);
+    for (int hp = 0; hp < HPCOUNT; hp++) { CHECK(HP_command[hp].HPFunction > 99); CHECK(!dnCalHold[hp].active); }
+  }
+  run(1);
+  CHECK_EQ(g_servoMoves, m); CHECK_EQ(EEPROM.writes, 0); CHECK(Serial.tx.find("@HC") == std::string::npos);
+  line("HFB128\r", 0.1); CHECK_EQ(EEPROM.writes, 0);  // brightness is still brightness
+}

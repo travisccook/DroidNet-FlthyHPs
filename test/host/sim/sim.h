@@ -11,6 +11,8 @@
 uint32_t g_ms = 0; long g_dice10[10] = {0}; long g_pulseIn = 0; long g_servoMoves = 0; long g_servoPinMoves[16] = {0}; uint g_servoPinTarget[16] = {0}; ulong g_servoPinTime[16] = {0};
 void (*g_simBlock)(uint64_t) = 0; uint64_t (*g_simNowUs)() = 0;
 FakeSerial Serial; FakeWire Wire;
+#include <EEPROM.h>
+FakeEEPROM EEPROM;
 #include "main.cpp"                      // the firmware under test
 #include "sim_state.h"                   // how the scenarios read the contract layer
 #include <functional>

@@ -19,9 +19,11 @@ inline int8_t aimLineUnit(const char* line, char fn) {
   return line[0] == 'F' ? 0 : line[0] == 'R' ? 1 : line[0] == 'T' ? 2 : -1;
 }
 
-// The holos (bit 0 front, 1 rear, 2 top) whose servos a line commands: "<F|R|T|X|Y|Z|A>1..." or any "S" sequence.
+// The holos (bit 0 front, 1 rear, 2 top) whose servos a line commands: "<F|R|T|X|Y|Z|A>1..." any "S" sequence, or a jog.
 inline uint8_t servoLineUnits(const char* line) {
   if (line[0] == 'S') return 7;
+  if (line[0] == 'H' && line[1] != '\0' && line[2] == 'J')             // a calibration jog, "H<F|R|T>J..." (src/cal/holo_cal.h)
+    return line[1] == 'F' ? 1 : line[1] == 'R' ? 2 : line[1] == 'T' ? 4 : 0;
   if (line[0] == '\0' || line[1] != '1') return 0;
   switch (line[0]) {
     case 'F': return 1;

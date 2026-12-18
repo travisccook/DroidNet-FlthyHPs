@@ -88,6 +88,8 @@ static void test_long_line_is_cut() {
 int main() {
   test_which_lines(); test_newest_wins(); test_other_lines_go_to_the_queue();
   test_done_empties_the_slot(); test_a_newer_servo_command_drops_the_waiting_line(); test_holos_take_turns(); test_long_line_is_cut();
+  CHECK(servoLineUnits("HFJ15001500") == 1 && servoLineUnits("HRJ15001500") == 2 && servoLineUnits("HTJ15001500") == 4);
+  CHECK(servoLineUnits("HFB5") == 0 && servoLineUnits("HFQ00") == 0 && servoLineUnits("H") == 0 && servoLineUnits("HF") == 0);
   printf("aim slots: %d/%d checks passed\n", g_total - g_fail, g_total);
   return g_fail ? 1 : 0;
 }

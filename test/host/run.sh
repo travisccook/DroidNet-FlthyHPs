@@ -27,8 +27,9 @@
 #   6a. holo aim core unit tests (the aim line, the counter, the deadman, stick to servo; ASan/UBSan)
 #   6s. holo aim slots unit tests (the ESP32 build keeps only the newest aim line; ASan/UBSan)
 #   6w. restart memory and the transmit watchdog's restart limits (ESP32 build; ASan/UBSan)
-#   6c. native command guard: positions, colors and functions that do not exist (ESP32 build; ASan/UBSan)
+#   6g. native command guard: positions, colors and functions that do not exist (ESP32 build; ASan/UBSan)
 #   6p. the first servo move never leaves the calibrated range (ESP32 build; ASan/UBSan)
+#   6c. saved calibration core unit tests (the H<unit> commands, the saved form, the answer line; ASan/UBSan)
 #   6o. OTA session core unit tests (the ESP32 build's WCB relay OTA target; ASan/UBSan)
 #   6v. OTA validity gate unit tests (a new image keeps itself only if it hears the mesh, stays up and is heard)
 #   6r. tools/release_esp32.py unit tests (the OTA image + manifest)
@@ -333,8 +334,9 @@ stage 6m "mesh reply unit tests: where a verb-Q reply goes (ESP32 build)" "$SANC
 stage 6a "holo aim core unit tests" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_holo_aim.cpp
 stage 6s "holo aim slots unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_aim_slot.cpp
 stage 6w "restart memory and watchdog limits unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_warm_state.cpp
-stage 6c "native command guard unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_command_guard.cpp
+stage 6g "native command guard unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_command_guard.cpp
 stage 6p "first servo move unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN -I fake_servo test_slow_servo.cpp
+stage 6c "holo cal core unit tests" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_holo_cal.cpp
 stage 6o "OTA session core unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_core.cpp
 stage 6v "OTA validity gate unit tests (ESP32 build)" "$SANCXX" -std=c++17 -Wall -Wextra -O0 $SAN test_ota_validity.cpp
 if want 6r; then

@@ -745,6 +745,32 @@ static inline bool dnServoTwitchOverdue(byte hp) { return millis() > twitchHPTim
 #define AIM_INVERT_X false   // true: the holo goes right when the stick goes left
 #define AIM_INVERT_Y false   // true: the holo goes down when the stick goes up
 AimState dnAim[HPCOUNT];
+///*****   DroidNet saved calibration: the nine positions of each holo, and its aim invert    *****///
+///*****   switches, are kept in EEPROM (ESP32: NVS) and set by H<unit> commands, so a holo   *****///
+///*****   is calibrated without a reflash (src/cal/holo_cal.h). Until something is saved,    *****///
+///*****   the HPpos table and the two defines above are what the board uses. Not on the Pro  *****///
+///*****   Mini (no RAM for the table) and not with Basic Positioning (no table).             *****///
+#if !defined(DN_PROMINI) && !defined(ENABLEBASICHP)
+#define DN_CAL 1
+#include "cal/holo_cal.h"
+#if !defined(ARDUINO_ARCH_ESP32)
+#include <EEPROM.h>
+#define DN_CAL_EEPROM 0                  // the table's first EEPROM address (CAL_BLOB_LEN bytes); nothing else uses EEPROM
+#endif
+CalData dnCal;                           // the table in use: the saved one, or the built-in one
+CalHold dnCalHold[HPCOUNT];              // a holo the Flthy tab is jogging
+bool    dnCalSaveOk = true;              // false when the last save did not read back
+uint8_t dnCalAsked = 0;                  // bit hp: that holo owes an H<u>Q answer
+uint8_t dnCalRoute[HPCOUNT];             // ...to this WCB (0: the one the ask came through)
+uint8_t dnCalFrom[HPCOUNT];              // ...which, on the mesh, was this one
+#define DN_POS(h,n,sv) (dnCal.pos[h][n][sv])
+#define DN_INVERT_X(h)   ((dnCal.flags[h] & CAL_INVERT_X) != 0)
+#define DN_INVERT_Y(h)   ((dnCal.flags[h] & CAL_INVERT_Y) != 0)
+#else
+#define DN_POS(h,n,sv) pgm_read_word(&(HPpos[h][n][sv]))
+#define DN_INVERT_X(h)   AIM_INVERT_X
+#define DN_INVERT_Y(h)   AIM_INVERT_Y
+#endif
 #if defined(ARDUINO_ARCH_ESP32)
 #include "mesh/mesh_intake.h"            // WCB mesh -> line queue -> inputString (ESP32 only)
 #include "mesh/mesh_ota.h"               // firmware updates over the mesh (WCB relay OTA)
@@ -830,6 +856,9 @@ void setup() {
     #else
       Serial.println(F("RC Control Disabled"));
     #endif
+  #endif
+  #ifdef DN_CAL
+  calLoad();                               // DroidNet saved calibration: the saved table, or the built-in one
   #endif
 #if !defined(ARDUINO_ARCH_ESP32)          // ESP32: WCB_Client announces the board over the mesh (setIdentity); Serial is USB debug
   wdpForkSetup();                          // DroidNet: WDP device announce; after the banner, seeded from A3 + micros()
@@ -933,6 +962,9 @@ void loop(){
   Servos::move(millis());  // this performs the actual moves
   
   statusLEDCheck();        // see if the status led should be turned off
+  #ifdef DN_CAL
+  calService();            // DroidNet saved calibration: one waiting H<u>Q answer a pass
+  #endif
  
   boolean dnFromI2C = false;                 // DroidNet: an I2C command goes first; a finished serial line waits one pass
   if(dnI2cComplete) {
@@ -967,6 +999,14 @@ void loop(){
     {                               // BEFORE the fixed-offset F/R/T parser so '!' never misparses
       contractHandle(&inputBuffer[1]);   // bytes after '!' => <class><unit><verb>[:params]
     }
+    #ifdef DN_CAL
+    // DroidNet saved calibration: H<unit> and one of the verbs J E W I D Q (src/cal/holo_cal.h). A SERVO
+    // command, so it sits outside the LED-only brightness branch below, whose verb is B.
+    else if( inputBuffer[0]=='H' && commandLength >= 3 && calIsVerb(inputBuffer[2]) )
+    {
+      calCommand(inputBuffer, commandLength, dnPiped);
+    }
+    #endif
     // DroidNet native brightness BEGIN -- H<unit>B<level>, RAM only (src/droidnet/native_ext.h).
     // LED-only: nothing between these markers may name the HP servo path (test/host/run.sh stage 3).
     else if( inputBuffer[0]=='H' )   // new leading character; stock v1.81 has no 'H' branch and ignores it
@@ -1203,6 +1243,12 @@ void loop(){
      if(dnAim[i].expired(millis()) && HP_command[i].HPFunction == 7) {   // DroidNet holo aim: no aim line for AIM_DEADMAN_MS,
         flushCommandArray(i, 1);                                           // so the holo stays where it is and twitches again
      }
+     #ifdef DN_CAL
+     if(dnCalHold[i].expired(millis())) {                                  // DroidNet saved calibration: no jog line for CAL_HOLD_MS
+        dnCalHold[i].done();
+        if(HP_command[i].HPFunction == 7 && !dnAim[i].active) flushCommandArray(i, 1);
+     }
+     #endif
      switch (HP_command[i].HPFunction) {
       case 0: break; // Do Nothing
       case 1: positionHP(i,HP_command[i].HPOption1,SERVO_SPEED[0]); flushCommandArray(i,1); break;  
@@ -1352,8 +1398,8 @@ void positionHP(byte hp, byte pos, int speed) {
   #endif
   
   #ifndef ENABLEBASICHP
-    pos1 = mapPulselength(pgm_read_word(&(HPpos[hp][pos][0])));
-    pos2 = mapPulselength(pgm_read_word(&(HPpos[hp][pos][1])));
+    pos1 = mapPulselength(DN_POS(hp,pos,0));   // DroidNet saved calibration: the table in use (DN_POS)
+    pos2 = mapPulselength(DN_POS(hp,pos,1));
     enableServos();
     servos.moveTo(HPpins[hp][0],speed,pos1);
     servos.moveTo(HPpins[hp][1],speed,pos2);
@@ -1421,12 +1467,12 @@ void RCHP(byte hp, byte type) {
       if(RCinputCh1>0) {
         enableServos();
         if(type==1) {                                                                                // RC Controls Left-Right Movement
-          servo1 = map(RCinputCh1, RCRange[0], RCRange[1], pgm_read_word(&(HPpos[hp][3][0])), pgm_read_word(&(HPpos[hp][6][0])));
-          servo2 = map(RCinputCh1, RCRange[0], RCRange[1], pgm_read_word(&(HPpos[hp][3][1])), pgm_read_word(&(HPpos[hp][6][1])));
+          servo1 = map(RCinputCh1, RCRange[0], RCRange[1], DN_POS(hp,3,0), DN_POS(hp,6,0));
+          servo2 = map(RCinputCh1, RCRange[0], RCRange[1], DN_POS(hp,3,1), DN_POS(hp,6,1));
         }
         else if(type==2) {                                                                           // RC Controls Up-Down Movement
-          servo1 = map(RCinputCh1, RCRange[0], RCRange[1], pgm_read_word(&(HPpos[hp][0][0])), pgm_read_word(&(HPpos[hp][2][0])));
-          servo2 = map(RCinputCh1, RCRange[0], RCRange[1], pgm_read_word(&(HPpos[hp][0][1])), pgm_read_word(&(HPpos[hp][2][1])));
+          servo1 = map(RCinputCh1, RCRange[0], RCRange[1], DN_POS(hp,0,0), DN_POS(hp,2,0));
+          servo2 = map(RCinputCh1, RCRange[0], RCRange[1], DN_POS(hp,0,1), DN_POS(hp,2,1));
         }
         servos.moveTo(HPpins[hp][0],0,mapPulselength(servo1));servos.moveTo(HPpins[hp][1],0,mapPulselength(servo2));
       }
@@ -1465,6 +1511,9 @@ void aimCommand(byte hp, bool aim, const char* line, byte len) {
     }
     uint8_t x, y, seq;
     if(!aimParse(line, len, x, y, seq) || !dnAim[hp].accept(seq, millis())) return;
+    #ifdef DN_CAL
+    dnCalHold[hp].done();                      // an aim line takes a holo the Flthy tab was jogging
+    #endif
     HP_command[hp].HPFunction = 7;
     HP_command[hp].HPOption1 = -1;
     HP_command[hp].HPHalt = 0;                 // no halt timer: the deadman ends it
@@ -1472,13 +1521,137 @@ void aimCommand(byte hp, bool aim, const char* line, byte len) {
     enableServos();
     for(byte s=0; s<2; s++) {
       uint16_t p[9];
-      for(byte i=0; i<9; i++) p[i] = pgm_read_word(&(HPpos[hp][i][s]));
-      servos.moveTo(HPpins[hp][s], AIM_GLIDE_MS, mapPulselength(aimPulse(p, x, y, AIM_INVERT_X, AIM_INVERT_Y)));
+      for(byte i=0; i<9; i++) p[i] = DN_POS(hp,i,s);
+      servos.moveTo(HPpins[hp][s], AIM_GLIDE_MS, mapPulselength(aimPulse(p, x, y, DN_INVERT_X(hp), DN_INVERT_Y(hp))));
     }
   #else
     (void)hp; (void)aim; (void)line; (void)len;
   #endif
 }
+
+#ifdef DN_CAL
+// DroidNet saved calibration (src/cal/holo_cal.h). The table the firmware was built with:
+static void calBuiltIn(CalData& d) {
+  for(byte hp=0; hp<HPCOUNT; hp++) {
+    for(byte p=0; p<HPPOSITIONS; p++)
+      for(byte s=0; s<2; s++) d.pos[hp][p][s] = pgm_read_word(&(HPpos[hp][p][s]));
+    d.flags[hp] = (AIM_INVERT_X ? CAL_INVERT_X : 0) | (AIM_INVERT_Y ? CAL_INVERT_Y : 0);
+  }
+}
+static bool calRead(uint8_t* blob) {
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences prefs;
+  prefs.begin("flthycal", false);
+  const size_t n = prefs.getBytes("t", blob, CAL_BLOB_LEN);
+  prefs.end();
+  return n == CAL_BLOB_LEN;
+#else
+  for(byte i=0; i<CAL_BLOB_LEN; i++) blob[i] = EEPROM.read(DN_CAL_EEPROM + i);
+  return true;
+#endif
+}
+static void calWrite(const uint8_t* blob) {
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences prefs;
+  prefs.begin("flthycal", false);
+  prefs.putBytes("t", blob, CAL_BLOB_LEN);
+  prefs.end();
+#else
+  for(byte i=0; i<CAL_BLOB_LEN; i++) EEPROM.update(DN_CAL_EEPROM + i, blob[i]);   // only the bytes that changed: 3.3 ms each
+#endif
+}
+// A blank, half-written or out-of-range store leaves the built-in table in use.
+void calLoad() {
+  calBuiltIn(dnCal);
+  uint8_t blob[CAL_BLOB_LEN];
+  if(calRead(blob)) calDecode(blob, dnCal);
+}
+static void calSave() {
+  uint8_t blob[CAL_BLOB_LEN], back[CAL_BLOB_LEN];
+  calEncode(dnCal, blob);
+  calWrite(blob);
+  dnCalSaveOk = calRead(back) && memcmp(blob, back, CAL_BLOB_LEN) == 0;
+}
+// One H<unit> calibration line. A jog moves the holo and holds it off its twitch the way holo aim
+// does (servo function 7), until H<u>E or CAL_HOLD_MS after the last jog line. A save changes the
+// table and writes it; it moves nothing.
+void calCommand(const char* line, byte len, bool piped) {
+  CalCmd c;
+  if(!calParse(line, len, piped, c)) return;
+  const byte hp = c.hp;
+  switch(c.verb) {
+    case CAL_JOG:
+      dnAim[hp].done();
+      dnCalHold[hp].jog(millis());
+      HP_command[hp].HPFunction = 7;
+      HP_command[hp].HPOption1 = -1;
+      HP_command[hp].HPHalt = 0;
+      WagCount[hp] = -1;
+      enableServos();
+      for(byte s=0; s<2; s++) servos.moveTo(HPpins[hp][s], CAL_JOG_MS, mapPulselength(c.pulse[s]));
+      break;
+    case CAL_END:
+      if(dnCalHold[hp].active) {
+        dnCalHold[hp].done();
+        if(HP_command[hp].HPFunction == 7 && !dnAim[hp].active) flushCommandArray(hp, 1);
+      }
+      break;
+    case CAL_WRITE: case CAL_INVERT: case CAL_DEFAULTS: {
+      CalData builtIn;
+      calBuiltIn(builtIn);
+      if(calApply(c, dnCal, builtIn)) calSave();
+      break;
+    }
+    case CAL_QUERY:
+      dnCalAsked |= (uint8_t)(1u << hp);
+      dnCalRoute[hp] = c.route;
+#if defined(ARDUINO_ARCH_ESP32)
+      dnCalFrom[hp] = meshLineSender();
+#else
+      dnCalFrom[hp] = 0;
+#endif
+      break;
+    default: break;
+  }
+}
+// One waiting answer a pass, routed so the WCB hands it to the Booster's USB port and never
+// broadcasts it: ";S0<answer>" to the WCB that gets it. Wired builds write the line to Serial
+// (with ";W<n>," in front for another WCB), whole, and never inside a WDP announce. The ESP32
+// build sends it over the mesh to that WCB.
+void calService() {
+  if(!dnCalAsked) return;
+#if !defined(ARDUINO_ARCH_ESP32)
+  if(wdpInFlight()) return;
+#endif
+  byte hp = 0;
+  while(!(dnCalAsked & (1u << hp))) hp++;
+  dnCalAsked &= (uint8_t)~(1u << hp);
+  CalData builtIn;
+  calBuiltIn(builtIn);
+  char buf[10 + CAL_REPLY_MAX];
+  byte i = 0;
+  const byte route = dnCalRoute[hp];
+#if !defined(ARDUINO_ARCH_ESP32)
+  if(route) {
+    buf[i++] = ';'; buf[i++] = 'W';
+    if(route >= 10) buf[i++] = (char)('0' + route / 10);
+    buf[i++] = (char)('0' + route % 10);
+    buf[i++] = ',';
+  }
+#endif
+  buf[i++] = ';'; buf[i++] = 'S'; buf[i++] = '0';
+  const byte n = calReply(buf + i, CAL_REPLY_MAX, hp, dnCal, calIsBuiltIn(hp, dnCal, builtIn), dnCalSaveOk);
+  if(!n) return;
+#if defined(ARDUINO_ARCH_ESP32)
+  const byte target = route ? route : dnCalFrom[hp];
+  if(target) wcb.send(target, buf);
+  Serial.printf("[cal] W%u: %s\n", (unsigned)target, buf);
+#else
+  buf[i + n] = '\r';
+  if(!wdpInFlight()) Serial.write((const uint8_t*)buf, (size_t)(i + n + 1));
+#endif
+}
+#endif
 
 void wagHP(byte hp, byte type){
   #ifndef ENABLEBASICHP
