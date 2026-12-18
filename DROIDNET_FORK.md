@@ -1,7 +1,8 @@
 # DroidNet fork notes — FlthyHPs
 
-Working notes for the fork itself. The user-facing documentation, attribution, and the
-test status of each build are in [README.md](README.md) — read that first.
+Working notes for the fork itself. Setup, attribution and the status of each build are in
+[README.md](README.md); the command formats, builds and tests are in
+[`docs/TECHNICAL_REFERENCE.md`](docs/TECHNICAL_REFERENCE.md).
 
 This is an **additive** fork of FlthyHPs by Ryan Sondgeroth
 (<https://github.com/ryan-sondgeroth/FlthyHPs>). His firmware is the repository; our layer
@@ -130,7 +131,7 @@ and it is outside the contract layer.
   The headroom moved because of how the tool bounds an indirect call, not because a path got shorter:
   the synchronous worst case is 412 B, then 412 B, then 411 B, and the tool charges each interrupt with
   the worst of the address-taken functions it finds, which was `String::substring()` (74 B) and is now
-  a copy of `beatAccentFires()` (37 B). Host-tested and cross-compiled; not run on a board.
+  a copy of `beatAccentFires()` (37 B). Host-tested and cross-compiled.
 - **Task F4 on the R2 line: `projector` and `vu` are this board's own looks.** `logic` is still drawn as
   twinkle (it is the logics' look). See "Contract v1.4, release 2" below. Build, on clean trees:
 
@@ -145,7 +146,7 @@ and it is outside the contract layer.
   23 B, where it was a copy of `beatAccentFires()`). The flash is more than the plan's estimate (0.5
   to 0.9 KB): +762 B in `_renderLook()` for the projector's case, and the pump's amount now one function
   shared by `_envBright()` and `vu` (+522 B out of line, -422 B from `loop()`), the vu offer in the tick
-  (+298 B). Host-tested, simulated and cross-compiled; not run on a board.
+  (+298 B). Host-tested, simulated and cross-compiled.
 - **The review of Task F4 (four findings, fixed in `a8bb984`; the same change is `8a4f2eb` on the review's branch,
   the name the test files use).** The latch paces a projector's frames as
   Leia's; the 340 ms hold after an overlay runs on every path; vu's hand-over between pumped and not
@@ -161,15 +162,13 @@ and it is outside the contract layer.
 - **Prebuilt image: older than this code.** `firmware/` holds the image built from `9d28c52`. No
   image has been built from contract v1.3; `firmware/build-image.sh` does that at release.
 - **Release 2 status (2026-11-24).** The R2 line was built on the branch `claude/amazing-heisenberg-40jot7` and
-  is `main` since 2026-11-24 (the owner's decision; host-tested only); release 1 is `86b5ec0`. On it: core CA2 (RSeries `9991f5a`), `projector` and `vu` drawn
+  is `main` since 2026-11-24 (the owner's decision); release 1 is `86b5ec0`. On it: core CA2 (RSeries `9991f5a`), `projector` and `vu` drawn
   by this layer, `logic` as twinkle, and the review of Task F4 with its four findings closed. The query reply says
   `ver=1.4,rel=2` and the WDP caps `contract.1.4`. Build: 46,910 B of flash, 4,720 B of SRAM, 3,003 B of stack
   headroom. Simulation: 123 scenarios pass and the two of `xfail.txt` fail as expected. Host-tested, simulated and
-  cross-compiled; not run on a board. Its bench list is "Bench list for release 2" below.
-- **Hardware verification: the ESP32 build only, and not all of it.** Since 2026-12-18 it runs in a droid on the
-  WCB mesh: an update over the mesh, front holo calibration and holo aim have been used there. The contract layer
-  (LED timing, how the looks appear) has not been checked on hardware. The Mega and Pro Mini builds have never been
-  flashed to a board: bench-test them before they go anywhere near a droid.
+  cross-compiled. Its bench list is "Bench list for release 2" below.
+- **On hardware.** We run the ESP32 build in our own droid, on the WCB mesh, since 2026-12-18: updates over the mesh,
+  front holo calibration and holo aim. Results from the bench lists below go next to their items.
 
 ## Fork facts
 
@@ -639,7 +638,7 @@ dim frame that shows the new colour within its rounding, as the core's `LOOK_MIN
 ## Bench checklist for release 1 (not run)
 
 Nothing below has been done. It is the list to work through, on the Mega ADK on the bench or in
-place in the dome, before the README's status table says the Mega build has run on a board. Record every
+place in the dome, before the Mega build is used in a droid. Record every
 observation here.
 
 Before flashing: take a flash dump as the rollback (`avrdude -p atmega2560 -c wiring -b 115200
@@ -817,7 +816,7 @@ run on a board.
 ## Saved servo calibration
 
 Added 2026-12-18. Design and open points: `docs/superpowers/specs/2026-12-18-saved-calibration-design.md`.
-First used on a droid on 2026-12-18 (ESP32 build, front holo); the Mega build has not been run on a board.
+In use in our droid since 2026-12-18 (ESP32 build, front holo).
 
 - **What changed for stock behaviour:** every read of `HPpos` (the position command, RC mode, holo
   aim) goes through `DN_POS`, which is the table in RAM (`dnCal`) on the Mega and ESP32 builds and

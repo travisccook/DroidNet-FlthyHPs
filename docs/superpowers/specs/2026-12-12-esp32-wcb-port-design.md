@@ -178,7 +178,7 @@ The ESP32 env:
 - **Removed on this target:** `Wire.begin(I2CADDRESS)` slave mode and `i2cEvent`. `Wire.begin()` runs as
   master only. `serialEvent()` command input is off, but USB `Serial` keeps printing debug output.
 - **Network settings** (oct2, oct3, password, quantity, device ID) are compile-time defines in the first
-  version, read with `?WCBM`, `?WCBP` and `?WCBQ` from any WCB. Saving them in NVS can come later.
+  version, read from any WCB's `?BACKUP` (never a bare `?WCBQ`: it can store 0 boards). Saving them in NVS can come later.
 - `wcb.setIdentity(...)` makes the board show up in `?WDP,LIST` and the config tool by name and firmware
   version.
 

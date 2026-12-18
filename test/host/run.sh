@@ -381,7 +381,7 @@ if [ -n "$PIO" ] && [ -x "$PIO" ]; then
   ./esp32_build_checks.sh
   ( cd ../.. && PLATFORMIO_BUILD_FLAGS=-DMESH_USE_EXAMPLE_CONFIG "$PIO" run -e FlthyHPs-qtpys3-rollbacktest ) > "$OUT/rb.log" 2>&1 || { cat "$OUT/rb.log"; echo "FAIL: the bench rollback image (FlthyHPs-qtpys3-rollbacktest) does not build"; exit 1; }
   echo "cross-compiles for the real MCU (ESP32-S3, Adafruit QT Py) OK, and its rollback-test image links"
-  echo "    (a successful LINK is not a bench test: this firmware has never been flashed, on either board.)"
+  echo "    (a successful LINK is not a bench test.)"
   RAN="$RAN 7"
 elif [ "${REQUIRE_PIO:-0}" = 1 ]; then
   echo "FAIL: REQUIRE_PIO=1 and PlatformIO was not found (pip install platformio, or PIO=/path/to/pio)"

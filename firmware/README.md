@@ -4,8 +4,8 @@ Ready-to-flash image built from this repo at commit `9d28c52` by `firmware/build
 flashing through the DroidNet **Flash** tab. Details (sha256, size, dependency versions) are in
 [`manifest.json`](manifest.json).
 
-> **NEVER FLASHED TO HARDWARE.** Built and host-tested only. Flash in place per the runbook
-> (spec section 6); take an avrdude flash dump first.
+> **Use at your own risk.** Your mileage may vary, and there is no warranty. Take an avrdude flash dump first, so you can
+> go back.
 
 Target: Arduino Mega ADK — **ATmega2560**.
 

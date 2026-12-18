@@ -1,7 +1,6 @@
 # A QT Py ESP32-S3 in the Flthy BreakOut socket
 
-**Not tested on hardware.** No board has been fitted this way yet. Everything here comes from the board file,
-the source code and builds on a computer. Diagram, to scale from the board file:
+**This is the board in our own droid.** Your mileage may vary, and there is no warranty. The rest comes from the board file and the source code. Diagram, to scale from the board file:
 [`flthy-breakout-qtpy-socket.html`](flthy-breakout-qtpy-socket.html) (open it in a browser).
 
 ![The QT Py in the Flthy BreakOut's Pro Mini socket](images/flthy-breakout-qtpy-socket.png)
@@ -70,6 +69,8 @@ in `pins_qtpys3.h` is set to 8. GPIO 18 (A0) is the RC input, used only if you w
 2. **SCL:** a jumper from the S pin of the A2 header to the A5 pin.
 3. **OE (optional):** a jumper from the S pin of the A1 header to the S pin of the 10 header.
    Fit it unless you have a reason not to; see "The OE jumper" below.
+   **A4 and A5 hard to reach?** Skip them: run the A3 header's S pin straight to the PCA9685's SDA and the A2
+   header's S pin straight to its SCL, and take the C and D wires off the servo board. Nothing changes in the firmware.
 4. **5 V:** from any V pin to the QT Py's 5V pin through a Schottky diode (1N5817), band toward the QT Py; or to
    the BAT pad with no diode, as in the PSI Pro's `docs/ESP32_SETUP.md`. Don't fit the 5V pin: RAW is the 5 V
    rail itself, and USB on the QT Py would feed the droid's 5 V.
@@ -121,7 +122,7 @@ same pins. A QT Py wired by hand, off the breakout, uses the same GPIOs.
 
 ## Setting up the mesh, flashing and updates
 
-As for any `FlthyHPs-qtpys3` board: see "ESP32 build" in the [README](../../README.md). Flash the QT Py over USB
+As for any `FlthyHPs-qtpys3` board: see "Set it up" in the [README](../../README.md#set-it-up). Flash the QT Py over USB
 before it goes into the socket, then work through [`esp32-bench-checklist.md`](esp32-bench-checklist.md).
 
 ## Check on the bench first

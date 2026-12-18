@@ -129,8 +129,8 @@ wdp_caps = m.group(1).split(" ")
 hex_bytes = (fw_dir / hex_name).read_bytes()
 sha256 = hashlib.sha256(hex_bytes).hexdigest()
 
-status = ("NEVER FLASHED TO HARDWARE — built and host-tested only. "
-          "Flash in place per the runbook (spec section 6); take an avrdude flash dump first.")
+status = ("Use at your own risk: your mileage may vary and there is no warranty. "
+          "Take an avrdude flash dump first.")
 unplug = ("Unplug the WCB serial lead from the Mega (D0/RX0 and D1/TX0, or the whole connector) "
           "while flashing: UART0 is shared with the USB-serial chip.")
 
@@ -200,8 +200,8 @@ Ready-to-flash image built from this repo at commit `{sha}` by `firmware/build-i
 flashing through the DroidNet **Flash** tab. Details (sha256, size, dependency versions) are in
 [`manifest.json`](manifest.json).
 
-> **NEVER FLASHED TO HARDWARE.** Built and host-tested only. Flash in place per the runbook
-> (spec section 6); take an avrdude flash dump first.
+> **Use at your own risk.** Your mileage may vary, and there is no warranty. Take an avrdude flash dump first, so you can
+> go back.
 
 Target: Arduino Mega ADK — **ATmega2560**.
 

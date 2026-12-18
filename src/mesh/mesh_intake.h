@@ -15,7 +15,7 @@
 #elif defined(MESH_USE_EXAMPLE_CONFIG)
   #include "mesh_config.example.h"
 #else
-  #error "Copy include/mesh_config.example.h to include/mesh_config.h and fill it in from ?WCBM, ?WCBP and ?WCBQ on any WCB."
+  #error "Copy include/mesh_config.example.h to include/mesh_config.h and fill it in from a WCB's ?BACKUP (the example says how)."
 #endif
 
 #if !defined(MESH_USE_EXAMPLE_CONFIG)
@@ -24,7 +24,7 @@ constexpr bool meshStrEq(const char* a, const char* b) {
   return *a == *b && (*a == '\0' || meshStrEq(a + 1, b + 1));
 }
 static_assert(!meshStrEq(MESH_PASSWORD, "change-me"),
-              "include/mesh_config.h still has the example values: fill it in from ?WCBM, ?WCBP and ?WCBQ on any WCB.");
+              "include/mesh_config.h still has the example values: fill it in from a WCB's ?BACKUP (the example says how).");
 #endif
 
 #include <Arduino.h>
