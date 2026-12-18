@@ -816,10 +816,10 @@ run on a board.
 
 ## WDP device announce
 
-- **Line:** `@WDP1 {"type":"Flthy HP Controller","fw":"<commit>","caps":["droidnet.contract","contract.1.3","hp.servo","hp.led"]}`
+- **Line:** `@WDP1 {"type":"Flthy HP Controller","fw":"<commit>","caps":["droidnet.contract","contract.1.4","hp.servo","hp.led"]}`
   plus `\n`, 116 bytes with a 7-character commit (122 with `-dirty`; the core's buffer is 128).
-  `contract.1.3` is the contract version this build implements (spec section 12; `contract.1.4` on the R2
-  line). The
+  `contract.1.4` is the contract version this build implements (spec section 12; release 1 said
+  `contract.1.3`). The
   format is Greg Hulette's (`docs/WDP_DEVICE_ANNOUNCE.md` in the WCB repo, WCB 7.0.1); the WCB
   consumes the line and never forwards it.
 - **Adapter:** `src/wdp/wdp_fork.h`: the identity, `wdpForkSetup()` (seed + first due time, called in

@@ -616,7 +616,7 @@ static void diff_line(const std::string& body) {
   const bool ok = contractParse(body.c_str(), p);
 
   const bool m_ok = body.size() >= 3 &&
-                    (body[0]=='L' || body[0]=='P' || body[0]=='H' || body[0]=='*') &&
+                    (body[0]=='L' || body[0]=='P' || body[0]=='H' || body[0]=='M' || body[0]=='*') &&
                     (body[1]=='F' || body[1]=='R' || body[1]=='T' || body[1]=='*') &&
                     (body[2] && strchr("APCBLXMQV", body[2]) != nullptr);
   CHECK_MSG(ok == m_ok, "line-accept", body.c_str(), "impl=%d model=%d", (int)ok, (int)m_ok);

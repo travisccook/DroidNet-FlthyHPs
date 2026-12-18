@@ -40,6 +40,8 @@ static void test_verbs_and_units() {
   CHECK(!contractParse("LFZ", p));      // unknown verb
   CHECK(!contractParse("", p));         // empty
   CHECK(!contractParse("QFA", p));      // bad class
+  CHECK(contractParse("MFA", p) && p.cls == 'M' && p.unit == 'F' && p.verb == CV_ANIMATE);   // CA2.1: the Magic Panel
+  CHECK(contractParse("M*Q:r=0", p) && p.cls == 'M' && p.unit == '*' && p.verb == CV_QUERY);
   CHECK(!contractParse("LZA", p));      // bad unit
 }
 
